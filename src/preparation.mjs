@@ -38,23 +38,33 @@ const examples={
   'graph-search':['Trace BFS and DFS on a small campus map.','Compare discovery order and explain when each method is appropriate.','Implement traversal with a visited set; test disconnected graphs and cycles.'],
   search:['Trace linear and binary search on a short sorted list.','Compare operation counts and state binary search’s precondition.','Implement both searches and test found, absent and duplicate values.']
 };
-export function prepareLesson(topicIds,language){
+export function prepareLesson(topicIds,language,scope=topics,profile={pedagogy:"hands-on",domain:"programming",autonomy:"guided"}){
   if(!Array.isArray(topicIds)||!topicIds.length||new Set(topicIds).size!==topicIds.length) throw new Error('Select distinct syllabus topics first.');
-  const selected=topicIds.map(id=>topics.find(t=>t.id===id));
+  const selected=topicIds.map(id=>scope.find(t=>t.id===id));
   if(selected.some(t=>!t)) throw new Error('Unknown syllabus topic.');
+  const approach={
+    'hands-on':'Explore a concrete example, predict the outcome, test it and explain.',
+    problem:'Start with a realistic problem; propose and compare possible solutions.',
+    inquiry:'Form a hypothesis, investigate evidence and explain the result.',
+    discussion:'Analyze a case, discuss competing interpretations and justify a conclusion.',
+    structured:'Review a worked example, explain each step and try a similar task.',
+    hybrid:'Explore an example, discuss the reasoning and apply the idea.',
+    custom:'Follow the faculty teaching preferences; choose an appropriate activity.'
+  }[profile.pedagogy]??'Explore an example and explain the reasoning.';
+  const guidance={guided:'Offer progressive hints when needed.',structured:'Break the task into guided steps.',independent:'Let learners attempt independently before feedback.'}[profile.autonomy]??'Offer progressive hints when needed.';
   const items=selected.map(t=>({
     title:t.title,
-    prompts:examples[t.id]??[
-      'Work through a small concrete example of '+t.title+'. Predict the next step before revealing it.',
+    prompts:(profile.domain==="programming"&&profile.pedagogy==="hands-on"?examples[t.id]:null)??[
+      t.title+': '+approach,
       'Create a second example of '+t.title+' with an edge case and justify the expected result.',
-      'Write pseudocode or a small implementation for '+t.title+'; test normal and boundary cases.'
+      profile.domain==='programming'?'Write pseudocode or a small implementation for '+t.title+'; test normal and boundary cases.':'Apply '+t.title+' to a new case and produce a short explanation or evidence-based solution.'
     ]
   }));
   return {
     objectives:items.map(i=>'Explain '+i.title+' and justify a choice using an example.').join('\n'),
-    activity:items.map(i=>i.prompts[0]).join('\n'),
+    activity:items.map(i=>i.prompts[0]).join('\n')+'\n'+guidance,
     problem:items.map(i=>i.prompts[1]).join('\n'),
-    coding:items.map(i=>i.prompts[2]).join('\n')+'\nFaculty example language: '+language+'. Students may choose another supported language.',
+    coding:items.map(i=>i.prompts[2]).join('\n')+(profile.domain==='programming'?'\nFaculty example language: '+language+'. Students may choose another supported language.':''),
     assessment:items.map(i=>'Independently solve a new example of '+i.title+' and explain your reasoning.').join('\n'),
     preparationSource:'local-template'
   };

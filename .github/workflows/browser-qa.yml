@@ -1,7 +1,7 @@
 name: Browser QA
 on:
   push:
-    branches: ['feat/browser-qa', 'main']
+    branches: ['feat/**', 'main']
   pull_request:
   workflow_dispatch:
 permissions:

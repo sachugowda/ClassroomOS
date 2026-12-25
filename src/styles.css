@@ -5,3 +5,5 @@
 .weekdays{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.weekdays .check{min-width:65px}.multiline{white-space:pre-wrap;overflow-wrap:anywhere}input[type=date],input[type=file]{max-width:100%}
 
 .calendar-row{flex-wrap:wrap}.calendar-row>div:first-child{flex:1 1 130px}.calendar-row button{flex:none}.card,.task{overflow-wrap:anywhere}@media(max-width:480px){.toolbar{flex-wrap:wrap}.grid{grid-template-columns:1fr}.calendar-row>div:first-child{flex-basis:100%}.calendar-row button{flex:1 1 auto}.tag{white-space:normal;text-align:right}}
+/* Course onboarding: keep the active course visible and navigation discoverable on phones. */
+@media(max-width:760px){aside>strong,aside>.small{display:block}aside>strong{overflow-wrap:anywhere}aside>.small{margin-bottom:8px}nav{flex-wrap:wrap;overflow:visible}nav button{white-space:normal}}
