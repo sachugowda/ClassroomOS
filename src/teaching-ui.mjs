@@ -1,6 +1,8 @@
+import {labPanel} from './lab-ui.mjs';
 import {ACTIVITY_CATALOG,activityPrompt} from './activities.mjs';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function activityPanel(state){
+ const lab=labPanel(state);if(lab)return lab;
  const def=ACTIVITY_CATALOG.find(a=>a.id===state.id),prompt=activityPrompt(state),id=state.id;
  const stack=id==='adt-stack';
  const cells=stack?'<div class="representation-grid"><div><h4>Array-backed stack · bottom to top</h4><div class="cells">'+(state.values.length?state.values.map((v,i)=>'<div class="cell"><span>'+esc(v)+'</span><small>'+(i===state.values.length-1?'TOP':i===0?'BOTTOM':'')+'</small></div>').join(''):'<span class="empty-cell">Empty</span>')+'</div></div><div><h4>Linked stack · top to bottom</h4><div class="cells">'+(state.values.length?[...state.values].reverse().map((v,i)=>'<div class="cell"><span>'+esc(v)+'</span><small>'+(i===0?'TOP':'NEXT')+'</small></div>').join('<span aria-hidden="true">→</span>'):'<span class="empty-cell">Empty</span>')+'</div></div></div>':

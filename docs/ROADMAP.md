@@ -19,7 +19,8 @@ See [Product vision](PRODUCT-VISION.md) for the agreed product and orchestration
 - [x] Local projector-ready approved lesson package; text slides, visible controls and keyboard navigation. No PPTX export yet.
 - [x] Explicit faculty opt-in for DSA stack ADT and array insertion traces; predict, reveal, explain, reset; mobile and paper alternatives; no saved scores.
 - [x] Issue #6 prototype follow-ups: v2 scope-safe handoff, course/section context from UI, guidance-aware teaching notes.
-- [ ] Complexity activity, activity evidence contract and upstream tool audit. Test with faculty before classroom deployment.
+- [x] Bounded Python-style array accumulator coding lab with predictions, syntax errors and public cases; exact operation-count growth comparison with n/2n predictions. Both require faculty opt-in and reset locally.
+- [ ] Activity evidence contract, upstream tool audit and isolated general-purpose execution service. Test with faculty before classroom deployment.
 ## Milestone 3D — first live classroom slice
 - Authenticated backend, section membership, server-side release/pause/advance state machine, real-time reconnect and student preview of approved materials.
 - Two topics and two activities, faculty controls, safe assessment mode.

@@ -24,6 +24,16 @@ const curated={
   teachingNotes:'Begin with the browser example, then ask students to predict before revealing the trace. Draw the interface separately from the representation. Offer paper cards as an alternative to a device.',
   expectedEvidence:'A learner identifies LIFO and distinguishes interface from representation. The trace returns B on pop and C on peek. Accept a consistent, explicitly specified empty-stack behavior; do not equate a correct trace alone with mastery.'
  },
+ analysis:{
+  objective:'Count a clearly defined operation as input grows and distinguish exact counts from asymptotic upper bounds.',
+  slides:'1. Choose a model operation (array visit, ordered pair visit, or halving step).\n2. One visit is constant; a full scan grows linearly.\n3. Two full nested scans make n² visits.\n4. Repeated floor-halving while positive grows logarithmically. Big-O is an asymptotic upper bound, not elapsed time.',
+  example:'For n = 8 and 16, compare a known-index read, complete array scan, an ordered-pair scan, and floor-halving until zero.',
+  activity:'Predict the change in each operation count when n doubles. Calculate by hand or use the approved complexity lab, then explain why the rates differ.',
+  assignment:'Give a loop or pseudocode example for each growth model. Define the counted operation and derive the count for n = 16.',
+  exitTicket:'An algorithm visits every ordered pair of n elements, including pairs with the same element. What happens to the number of visits when n triples? Explain without running a tool.',
+  teachingNotes:'State model assumptions and use powers of two. Clarify that exact repeated-halving iterations until zero are floor(log₂ n) + 1 for positive n. Big-O is an upper bound and need not be tight; do not treat the counts as wall-clock timings.',
+  expectedEvidence:'A known-index read stays at 1; the full scan doubles; ordered-pair visits quadruple; positive floor-halving adds one iteration when the input doubles. Exit: ordered-pair count increases ninefold.'
+ },
  arrays:{
   objective:'Explain zero-based indexing and compare access and insertion in an array.',
   slides:'1. Represent a sequence in indexed slots.\n2. Read and update a known index.\n3. Insertion may require shifting elements.\n4. Distinguish logical length from capacity.',

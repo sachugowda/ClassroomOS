@@ -1,7 +1,10 @@
+import {ARRAY_CODE_ID,COMPLEXITY_ID,startLab} from './dsa-labs.mjs';
 // Local, deterministic practice tools; no arbitrary code, learner identity, network, grades or persistence.
 export const ACTIVITY_CATALOG=[
  {id:'adt-stack',topicId:'adt',title:'Stack ADT: predict the trace',objective:'Distinguish the LIFO contract from representation.'},
- {id:'array-insert',topicId:'arrays',title:'Array insertion: predict the shift',objective:'Explain right-to-left shifting and count moves.'}
+ {id:'array-insert',topicId:'arrays',title:'Array insertion: predict the shift',objective:'Explain right-to-left shifting and count moves.'},
+ {id:ARRAY_CODE_ID,topicId:'arrays',title:'Array coding lab: debug a sum',objective:'Trace an accumulator, debug a loop, and test edge cases.'},
+ {id:COMPLEXITY_ID,topicId:'analysis',title:'Complexity lab: what happens when input doubles?',objective:'Compare exact model operation counts before discussing asymptotic growth.'}
 ];
 export function validateActivityIds(ids,topicIds){
  if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!ACTIVITY_CATALOG.some(a=>a.id===id&&topicIds.includes(a.topicId))))throw new Error('Select only practice tools for the chosen syllabus topics.');
@@ -23,6 +26,7 @@ const arraySteps=[
 ];
 const stepsFor=id=>id==='adt-stack'?stackSteps:id==='array-insert'?arraySteps:null;
 export function startActivity(id){
+ const lab=startLab(id);if(lab)return lab;
  if(!stepsFor(id))throw new Error('Unknown practice tool.');
  return {id,index:0,values:id==='adt-stack'?[]:[...arrayStart],predicted:null,feedback:null,shifts:0,done:false};
 }
