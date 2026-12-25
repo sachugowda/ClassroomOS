@@ -21,7 +21,11 @@ Role-based access, server-side session permission checks, bounded concurrency, i
 ## Current code
 - src/curriculum.mjs: paraphrased course map, estimated durations.
 - src/planner.mjs: pure calendar, coverage and approval functions.
-- src/app.mjs: local browser workflow with per-section state.
+- src/preparation.mjs: date-only term expansion, strict date-list parsing, deterministic lesson scaffolds and versioned approved-session handoff (no network).
+- src/app.mjs: local browser workflow with per-section state and saved drafts.
 - scripts/serve.mjs: loopback-only static dev server.
 
 Prototype estimates assume fixed introduction and assessment reserves, not optimal scheduling. A partial topic is provisionally estimated at half its original time. These need faculty calibration, explicit dependencies and scheduling validation.
+
+## Faculty preparation boundary (v0.2)
+The faculty selects scope and language; the preparer returns editable text fields only. It cannot change timing, topic scope, approval, policy or grades. A future authorized AI adapter can produce the same fields, with server-side credentials, input validation, spending and tenant controls, and explicit failure reporting. No provider is connected. Dates and holiday exclusions are explicit; generation merges into an editable list rather than overwriting planned dates. Only approved, non-cancelled sessions produce the learner contract. The UI preserves saved edits, commits browser state only after successful localStorage writes, and permits explicit discard of unapproved drafts. Independent assessment declares tutor disabled; no server enforcement exists yet. The versioned contract is an internal boundary, not a verified LearnHarness SDK.

@@ -1,5 +1,6 @@
 import {course,topics} from './curriculum.mjs';
-import {makeSection,setDates,suggest,approve,complete,toggleCancellation,capacity,coverageStats,backlog} from './planner.mjs';
+import {makeSection,setDates,suggest,approve,saveDraft,discardDraft,complete,toggleCancellation,capacity,coverageStats,backlog} from './planner.mjs';
+import {generateDates,importDates,prepareLesson,learnerContract} from './preparation.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='classroomos.demo.v1';
@@ -11,33 +12,45 @@ const data=()=>store[section];
 const topicName=id=>topics.find(t=>t.id===id)?.title??id;
 const cards=(label,value,detail='')=>'<div class="card"><div class="muted-text">'+esc(label)+'</div><div class="metric">'+esc(value)+'</div><div class="small">'+esc(detail)+'</div></div>';
 const msg=(message,error=false)=>{$('notice').innerHTML=message?'<div class="notice'+(error?' error':'')+'">'+esc(message)+'</div>':''};
-function save(next){store={...store,[section]:next};try{localStorage.setItem(key,JSON.stringify(store));}catch{msg('Browser storage is unavailable. Changes will be lost when you reload.',true);}}
-function move(next){view=next;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));msg('');render();}
+function save(next){
+ const proposed={...store,[section]:next};
+ try{localStorage.setItem(key,JSON.stringify(proposed));}
+ catch{throw new Error('Could not save: browser storage is unavailable or full. Your previous saved data is unchanged. Keep this page open and retry.');}
+ store=proposed;
+}
+function move(next){if(next!==view)answer=null;view=next;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));msg('');render();}
+function nextSessionDate(){return data().dates.find(d=>d>=today()&&!data().cancelled.includes(d)&&data().plans[d]?.state!=='completed')??'';}
 function updateDate(){const s=data();if(!s.dates.includes(date)||s.cancelled.includes(date)){date=s.dates.find(d=>d>=today()&&!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed')??s.dates.find(d=>!s.cancelled.includes(d))??'';}return date;}
 function overview(){
- const s=data(),c=capacity(s,today()),p=coverageStats(s),next=updateDate();
+ const s=data(),c=capacity(s,today()),p=coverageStats(s),next=nextSessionDate();
  return '<div class="grid">'+cards('Syllabus coverage',p.completed+'/'+p.total,'Topics confirmed complete')+cards('Upcoming sessions',c.available,c.minutes+' available minutes')+cards('Estimated content gap',c.shortfall+' min','Planning estimate, not mastery')+'</div>'+
  '<div class="grid two"><section class="card"><h2>Next classroom session</h2>'+
- (next?'<p><strong>'+esc(next)+'</strong> · '+s.duration+' min · Section '+section+'</p><p class="muted-text">'+esc(s.plans[next]?.topicIds.map(topicName).join(' · ')||backlog(s)[0]?.title||'All topics marked covered')+'</p><button class="primary" data-action="studio">Open session studio</button>':'<p class="muted-text">Add your actual teaching dates to prepare a provisional session.</p><button class="primary" data-action="calendar">Add teaching dates</button>')+
+ (next?'<p><strong>'+esc(next)+'</strong> · '+s.duration+' min · Section '+section+'</p><p class="muted-text">'+esc(s.plans[next]?.topicIds.map(topicName).join(' · ')||backlog(s)[0]?.title||'All topics marked covered')+'</p><button class="primary" data-action="studio">Open session studio</button>':'<p class="muted-text">No future, available session. Add teaching dates or review past sessions in Session Studio.</p><button class="primary" data-action="calendar">Add teaching dates</button>')+
  '</section><section class="card"><h2>Planning attention</h2><p>'+ (c.shortfall?'The estimated remaining content exceeds available guided learning time. Review durations or add sessions; no compulsory topics are removed.':'Your current estimated teaching capacity covers the remaining backlog. Review with faculty judgment.')+'</p><button class="secondary" data-action="syllabus">Review syllabus</button></section></div>'+
  '<section class="card"><h2>Course coverage</h2>'+course.modules.map(m=>{let n=m.topics.filter(([id])=>s.coverage[id]==='complete').length;return '<div class="row"><div><strong>'+esc(m.name)+'</strong><div class="small">'+n+' of '+m.topics.length+' topics</div></div><div class="meter"><div class="progress"><span data-width="'+Math.round(n/m.topics.length*100)+'%"></span></div></div></div>'}).join('')+'<p class="small">Coverage is faculty-confirmed teaching progress, not student mastery.</p></section>';
 }
 function calendar(){
  const s=data();
- return '<section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Class duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
- '<section class="card"><h2>Calendar</h2>'+ (s.dates.length?s.dates.map(d=>'<div class="row"><div><strong>'+esc(d)+'</strong><div class="small">'+(s.cancelled.includes(d)?'Cancelled':s.plans[d]?.state==='completed'?'Coverage recorded':s.plans[d]?.state==='approved'?'Approved session':'Available')+'</div></div><button class="secondary" data-action="cancel" data-date="'+esc(d)+'" '+(s.plans[d]?.state==='completed'?'disabled':'')+'>'+ (s.cancelled.includes(d)?'Restore':'Cancel class')+'</button></div>').join(''):'<p class="muted-text">No dates added.</p>')+'</section>';
+ return '<section class="card"><h2>Build teaching calendar</h2><p class="muted-text">Generate a reviewable date list from your timetable. Exclusions apply to new dates only; remove or cancel existing dates separately.</p><div class="grid two"><div><label for="term-start">First teaching date</label><input type="date" id="term-start" value="'+today()+'"></div><div><label for="term-end">Last teaching date</label><input type="date" id="term-end"></div></div><div class="weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<label class="check"><input type="checkbox" name="weekday" value="'+i+'" '+([1,3,5].includes(i)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="excluded">Holidays and other excluded dates (one per line)</label><textarea id="excluded" placeholder="YYYY-MM-DD"></textarea><div class="actions"><button class="primary" data-action="generate-dates">Generate dates for review</button></div><label for="date-file">Or import a single-column CSV or text date list</label><input type="file" id="date-file" accept=".csv,.txt,text/csv,text/plain"><p class="small">Use YYYY-MM-DD, optional date header. No files are uploaded.</p></section><section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Class duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><label for="section-materials">Reusable teaching resources (titles or authorized URLs, one per line)</label><textarea id="section-materials">'+esc(s.materials.join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
+ '<section class="card"><h2>Calendar</h2>'+ (s.dates.length?s.dates.map(d=>'<div class="row calendar-row"><div><strong>'+esc(d)+'</strong><div class="small">'+(s.cancelled.includes(d)?'Cancelled':s.plans[d]?.state==='completed'?'Coverage recorded':s.plans[d]?.state==='approved'?'Approved session':s.plans[d]?.state==='draft'?'Draft saved':'Available')+'</div></div><button class="secondary" data-action="cancel" data-date="'+esc(d)+'" '+(s.plans[d]?.state==='completed'?'disabled':'')+'>'+ (s.cancelled.includes(d)?'Restore':'Cancel class')+'</button>'+(s.plans[d]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(d)+'">Discard saved draft</button>':'')+'</div>').join(''):'<p class="muted-text">No dates added.</p>')+'</section>';
 }
 function session(){
  const s=data();updateDate();
  const dates=s.dates.filter(d=>!s.cancelled.includes(d));
  if(!dates.length) return '<section class="card"><h2>No available classroom sessions</h2><p>Add teaching dates in the calendar first.</p><button class="primary" data-action="calendar">Open calendar</button></section>';
- if(!draft||draft.date!==date) draft=s.plans[date]?structuredClone(s.plans[date]):suggest(s,date);
+ if(!draft||draft.date!==date) {
+   if(s.plans[date]) draft=structuredClone(s.plans[date]);
+   else {
+     draft=suggest(s,date);
+     if(draft.topicIds.length) draft={...draft,...prepareLesson(draft.topicIds,draft.language)};
+   }
+ }
  const disabled=draft.state==='completed'?' disabled':'';
- return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span></div><p class="small">Suggestions use deterministic planning rules in this prototype. Review scope and estimated effort before approving.</p></section>'+
+ return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Drafts use local planning rules and editable lesson templates, not a connected AI. Review scope and effort before approval.</p></section>'+
  '<form id="session-form"><section class="card"><h2>Learning objectives and topics</h2>'+course.modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</section>'+
- '<section class="card"><h2>Teaching resources</h2><p class="small">Reference titles or URLs only; no uploading private documents in this prototype.</p><label for="materials">Material references, one per line</label><textarea id="materials"'+disabled+'>'+esc(draft.materials.join('\n'))+'</textarea><label for="activity">Student activity</label><textarea id="activity"'+disabled+'>'+esc(draft.activity)+'</textarea><label for="assessment">Independent assessment</label><textarea id="assessment"'+disabled+'>'+esc(draft.assessment)+'</textarea></section>'+
+ '<section class="card"><h2>Prepare learning activities</h2><p class="small">Generate a starting point from your selected topics. This replaces the activity fields, not your topic choices, timing or policy.</p><div class="actions"><button type="button" class="secondary" data-action="prepare"'+disabled+'>Prepare from selected topics</button></div><label for="objectives">Learning objectives</label><textarea id="objectives"'+disabled+'>'+esc(draft.objectives??'')+'</textarea><p class="small">Reference titles or authorized URLs only; material contents are not uploaded or sent to AI.</p><label for="materials">Material references, one per line</label><textarea id="materials"'+disabled+'>'+esc(draft.materials.join('\n'))+'</textarea><label for="activity">Student activity</label><textarea id="activity"'+disabled+'>'+esc(draft.activity)+'</textarea><label for="problem">Applied problem / use case</label><textarea id="problem"'+disabled+'>'+esc(draft.problem??'')+'</textarea><label for="coding">Coding assignment</label><textarea id="coding"'+disabled+'>'+esc(draft.coding??'')+'</textarea><label for="assessment">Independent assessment</label><textarea id="assessment"'+disabled+'>'+esc(draft.assessment)+'</textarea></section>'+
  '<section class="card"><h2>Session timing</h2><div class="phases">'+draft.phases.map((p,i)=>'<label class="phase">'+esc(p.name)+'<input type="number" min="0" max="120" required name="phase" value="'+p.minutes+'"'+disabled+'></label>').join('')+'</div><p class="small">Total must equal '+s.duration+' minutes.</p></section>'+
- '<section class="card"><h2>Tutoring policy</h2><p class="small">Stored policy only — enforcement will be wired to the learning engine later.</p>'+[['hints','Allow hints'],['solutions','Allow complete solutions'],['externalResearch','Allow external research']].map(([k,n])=>'<label class="check row"><input type="checkbox" name="'+k+'" '+(draft.rules[k]?'checked':'')+disabled+'>'+n+'</label>').join('')+'<div class="actions"><button class="primary" type="submit"'+disabled+'>Approve session</button></div></section></form>'+
+ '<section class="card"><h2>Tutoring policy</h2><p class="small">Stored policy only — enforcement will be wired to the learning engine later.</p>'+[['hints','Allow hints'],['solutions','Allow complete solutions'],['externalResearch','Allow external research']].map(([k,n])=>'<label class="check row"><input type="checkbox" name="'+k+'" '+(draft.rules[k]?'checked':'')+disabled+'>'+n+'</label>').join('')+'<div class="actions">'+(draft.state==='draft'?'<button class="secondary" type="submit" name="intent" value="draft">Save draft</button>':'')+'<button class="primary" type="submit" name="intent" value="approve"'+disabled+'>Approve session</button></div></section></form>'+
  (s.plans[date]?.state==='approved'?'<section class="card"><h2>Record actual coverage</h2><p class="small">Use after class. This updates the syllabus backlog, not student mastery.</p><form id="coverage-form">'+s.plans[date].topicIds.map(id=>'<label>'+esc(topicName(id))+'<select class="full" name="'+id+'"><option value="pending">Not covered</option><option value="partial">Partially covered</option><option value="complete">Covered</option></select></label>').join('')+'<div class="actions"><button class="primary">Complete session</button></div></form></section>':'');
 }
 function syllabus(){
@@ -45,14 +58,15 @@ function syllabus(){
  return '<section class="card"><h2>Official course scope</h2><p class="muted-text">Topic labels are mapped from the published syllabus. <a href="'+course.source+'">View official syllabus</a>.</p><p class="small">Pending and partial topics remain available for future planning.</p></section>'+course.modules.map(m=>'<section class="card"><h2>'+esc(m.name)+'</h2>'+m.topics.map(([id,name,minutes])=>{const st=s.coverage[id]??'pending';return '<div class="row"><div>'+esc(name)+'<div class="small">Estimated '+minutes+' min</div></div><span class="status '+st+'">'+st+'</span></div>'}).join('')+'</section>').join('');
 }
 function student(){
- const s=data(),list=Object.values(s.plans).filter(p=>p.state==='approved').sort((a,b)=>a.date.localeCompare(b.date));
- const plan=list.find(p=>p.date===date)||list[0];
- return '<div class="student"><section class="card"><span class="badge">Student preview · Section '+section+'</span><h2>Today’s learning</h2>'+
+ const s=data(),list=Object.values(s.plans).filter(p=>learnerContract(s,p.date)).sort((a,b)=>a.date.localeCompare(b.date));
+ const selected=list.find(p=>p.date===date)||list[0];
+ const plan=selected?learnerContract(s,selected.date):null;
+ return '<div class="student"><section class="card"><span class="badge">Student preview · Section '+section+'</span><h2>Approved learning session</h2>'+
  (!plan?'<p>No approved session. Ask your faculty to approve one in Session Studio.</p>':'<p class="muted-text">'+esc(plan.date)+' · Prepared by faculty</p>'+plan.topicIds.map(id=>'<div class="task"><strong>'+esc(topicName(id))+'</strong></div>').join('')+
- '<h3>Explore and practice</h3><p>'+esc(plan.activity)+'</p><h3>Check your understanding</h3><p>'+esc(plan.assessment)+'</p><h3>Choose your coding language</h3><select class="full" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===plan.language?' selected':'')+'>'+l+'</option>').join('')+'</select>')+'</section>'+
- '<section class="card"><h2>Try a quick DSA activity</h2><p>Customers at a bank are served in the order they arrive. Which data structure matches that behavior?</p>'+['Stack','Queue','Binary tree'].map((v,i)=>'<button class="secondary answer" data-action="answer" data-answer="'+i+'">'+esc(v)+'</button>').join('')+
+ (plan.objectives?'<h3>Learning objectives</h3><p class="multiline">'+esc(plan.objectives)+'</p>':'')+(plan.materials.length?'<h3>Faculty resources</h3><p class="multiline">'+esc(plan.materials.join('\n'))+'</p>':'')+'<h3>Explore and practice</h3><p class="multiline">'+esc(plan.activity)+'</p>'+(plan.problem?'<h3>Apply your learning</h3><p class="multiline">'+esc(plan.problem)+'</p>':'')+(plan.coding?'<h3>Coding challenge</h3><p class="multiline">'+esc(plan.coding)+'</p>':'')+'<h3>Check your understanding</h3><p class="multiline">'+esc(plan.assessment)+'</p><h3>Choose your coding language</h3><select class="full" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===plan.language?' selected':'')+'>'+l+'</option>').join('')+'</select>')+'</section>'+
+ (plan?.topicIds.includes('queues')?'<section class="card"><h2>Try a quick DSA activity</h2><p>Customers at a bank are served in the order they arrive. Which data structure matches that behavior?</p>'+['Stack','Queue','Binary tree'].map((v,i)=>'<button class="secondary answer" data-action="answer" data-answer="'+i+'">'+esc(v)+'</button>').join('')+
  (answer!==null?'<div class="task" role="status">'+(answer===1?'Correct! A queue serves the earliest arrival first (FIFO).':'Try again: which structure removes the earliest inserted item?')+'</div>':'')+
- '<p class="small">Example rule-based exercise. It is not an AI tutor, a recorded assessment, or a live student account.</p></section></div>';
+ '<p class="small">Example rule-based exercise. It is not an AI tutor, a recorded assessment, or a live student account.</p></section>':'')+'</div>';
 }
 const titles={overview:'Course overview',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview'};
 function render(){
@@ -63,20 +77,49 @@ function render(){
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;msg('');render()});
-$('screen').addEventListener('change',e=>{if(e.target.id==='session-date'){date=e.target.value;draft=null;render()}});
+$('screen').addEventListener('change',async e=>{
+ if(e.target.id==='session-date'){date=e.target.value;draft=null;answer=null;render()}
+ if(e.target.id==='date-file'){
+   const file=e.target.files[0],originSection=section,field=$('dates');
+   if(!file)return;
+   try{
+     if(file.size>50000)throw new Error('Date file exceeds 50 KB.');
+     const imported=importDates(await file.text());
+     if(section!==originSection||$('dates')!==field)return;
+     field.value=[...new Set([...field.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...imported])].sort().join('\n');
+     msg('Imported '+imported.length+' dates. Review and save the calendar.');
+   }catch(err){msg(err.message,true)}
+ }
+});
 $('screen').addEventListener('click',e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  try{
  const action=b.dataset.action;
  if(action==='calendar')move('schedule');
- if(action==='studio'){draft=null;move('session')}
+ if(action==='studio'){date=nextSessionDate();draft=null;move('session')}
  if(action==='syllabus')move('syllabus');
+ if(action==='generate-dates'){
+   const generated=generateDates({start:$('term-start').value,end:$('term-end').value,weekdays:[...document.querySelectorAll('[name=weekday]:checked')].map(x=>Number(x.value)),excluded:$('excluded').value.split(/\r?\n/)});
+   $('dates').value=[...new Set([...$('dates').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...generated])].sort().join('\n');
+   msg('Generated '+generated.length+' teaching dates. Review the date list and save.');
+ }
+ if(action==='prepare'){
+   const chosen=[...document.querySelectorAll('[name=topic]:checked')].map(x=>x.value);
+   const prepared=prepareLesson(chosen,draft.language);
+   for(const key of ['objectives','activity','problem','coding','assessment'])$(key).value=prepared[key];
+   draft={...draft,preparationSource:prepared.preparationSource};
+   msg('Lesson template prepared. Review every field before approving.');
+ }
  if(action==='sample'){
    const dates=[];const d=new Date();for(let i=1;dates.length<12;i++){const n=new Date(d);n.setDate(d.getDate()+i);if([1,3,5].includes(n.getDay()))dates.push([n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-'))}
    $('dates').value=dates.join('\n');msg('Example dates filled; review and save to use them.');
  }
- if(action==='cancel'){save(toggleCancellation(data(),b.dataset.date));draft=null;render();msg('Calendar updated. Remaining capacity has been recalculated.')}
- if(action==='suggest'){draft=suggest(data(),date);render();msg('Suggested draft prepared. Review and modify before approval.')}
+ if(action==='discard-draft'){
+   if(!globalThis.confirm('Discard this saved draft? Its teaching date will remain available.'))return;
+   save(discardDraft(data(),b.dataset.date));draft=null;render();msg('Saved draft discarded. Teaching date retained.');
+ }
+ if(action==='cancel'){save(toggleCancellation(data(),b.dataset.date));draft=null;answer=null;render();msg('Calendar updated. Remaining capacity has been recalculated.')}
+ if(action==='suggest'){draft=suggest(data(),date);if(draft.topicIds.length)draft={...draft,...prepareLesson(draft.topicIds,draft.language)};render();msg('Suggested draft prepared. Review and modify before approval.')}
  if(action==='answer'){answer=Number(b.dataset.answer);render()}
  }catch(err){msg(err.message,true)}
 });
@@ -86,12 +129,13 @@ $('screen').addEventListener('submit',e=>{
  if(f.id==='calendar-form'){
    const duration=Number($('duration').value);
    if(!Number.isInteger(duration)||duration<30||duration>120)throw new Error('Class duration must be 30–120 minutes.');
-   if(duration!==data().duration&&Object.values(data().plans).some(p=>p.state==='approved'))throw new Error('Finish or retain approved sessions before changing the section duration.');
-   save({...setDates(data(),$('dates').value.split(/\r?\n/)),duration,language:$('language').value});draft=null;render();msg('Calendar saved.');
+   if(duration!==data().duration&&Object.values(data().plans).some(p=>p.state==='approved'||p.state==='draft'))throw new Error('Retain the existing duration while draft or approved sessions exist.');
+   save({...setDates(data(),$('dates').value.split(/\r?\n/)),duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
  }
  if(f.id==='session-form'){
-   const plan={...draft,topicIds:fd.getAll('topic'),materials:$('materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),activity:$('activity').value.trim(),assessment:$('assessment').value.trim(),rules:{hints:fd.has('hints'),solutions:fd.has('solutions'),externalResearch:fd.has('externalResearch')},phases:draft.phases.map((p,i)=>({...p,minutes:Number(fd.getAll('phase')[i])}))};
-   save(approve(data(),plan));draft=null;render();msg('Session approved. Open Student preview to review the published activity.');
+   const plan={...draft,topicIds:fd.getAll('topic'),materials:$('materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),objectives:$('objectives').value.trim(),problem:$('problem').value.trim(),coding:$('coding').value.trim(),activity:$('activity').value.trim(),assessment:$('assessment').value.trim(),rules:{hints:fd.has('hints'),solutions:fd.has('solutions'),externalResearch:fd.has('externalResearch')},phases:draft.phases.map((p,i)=>({...p,minutes:Number(fd.getAll('phase')[i])}))};
+   const savingDraft=e.submitter?.value==='draft';
+   save(savingDraft?saveDraft(data(),plan):approve(data(),plan));draft=null;render();msg(savingDraft?'Draft saved. Students cannot see it yet.':'Session approved. Open Student preview to review the published activity.');
  }
  if(f.id==='coverage-form'){save(complete(data(),date,Object.fromEntries(fd)));draft=null;render();msg('Coverage recorded. Remaining syllabus and available sessions recalculated.')}
  }catch(err){msg(err.message,true)}
