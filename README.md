@@ -28,7 +28,7 @@ npm test
 npm start
 ```
 
-Open http://localhost:3000 on the development computer. Node.js 20+ is required. The development server binds to loopback only.
+Open http://localhost:3000 on the development computer. Node.js 22.13+ is required for the full test suite and account pilot. The development server binds to loopback only.
 
 ### Try the workflow
 

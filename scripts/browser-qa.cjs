@@ -239,6 +239,7 @@ async function scenario(browser,name,viewport,teacher=null){
         await page.getByRole('link',{name:'Roster'}).click();
         await page.locator('#reports').getByText(new RegExp('student_'+name)).waitFor();
         await check('roster',page);
+        assert.ok(await page.locator('#refresh,#reports strong').evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).whiteSpace==='nowrap')));
       }
     }finally{await learnerContext.close();}
     await page.goto(base);
