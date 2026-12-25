@@ -1,5 +1,6 @@
 import { topics } from './curriculum.mjs';
 import {validatePackage} from './faculty-studio.mjs';
+import {validateActivityIds} from './activities.mjs';
 
 export const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
   const d = new Date(s+'T00:00:00Z');
@@ -59,6 +60,7 @@ export function approve(section,plan,scope=topics) {
   if (!plan.phases.every(p=>Number.isInteger(p.minutes)&&p.minutes>=0) || plan.phases.reduce((s,p)=>s+p.minutes,0)!==section.duration) throw new Error('Phase minutes must add up to the section duration.');
   const clean=structuredClone(plan);
   if(clean.lessonPackage)clean.lessonPackage=validatePackage(clean.lessonPackage,clean.topicIds,scope);
+  clean.activityIds=validateActivityIds(clean.activityIds??[],clean.topicIds);
   return {...section,plans:{...section.plans,[plan.date]:{...clean,state:'approved'}}};
 }
 export function saveDraft(section,plan,scope=topics) {

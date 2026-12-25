@@ -1,6 +1,7 @@
 import {validDate,normalizeDates} from './planner.mjs';
 import {topics} from './curriculum.mjs';
 import {publicPackage} from './faculty-studio.mjs';
+import {validateActivityIds} from './activities.mjs';
 
 // All calendar calculations are date-only (UTC), independent of timezone/DST.
 export function generateDates({start,end,weekdays,excluded=[]}) {
@@ -73,18 +74,18 @@ export function prepareLesson(topicIds,language,scope=topics,profile={pedagogy:"
 
 // This is a versioned handoff contract, not the upstream LearnHarness API.
 // Only approved, non-cancelled lessons can be exposed through this adapter.
-export function learnerContract(section, date,scope=topics){
+export function learnerContract(section, date,scope=topics,context={}){
   const plan=section.plans[date];
   if(plan?.state!=='approved'||section.cancelled.includes(date)) return null;
   let lessonItems=[];
   if(plan.lessonPackage){try{lessonItems=publicPackage(plan.lessonPackage,plan.topicIds,scope);}catch{return null;}}
+  let activityIds=[];
+  try{activityIds=validateActivityIds(plan.activityIds??[],plan.topicIds);}catch{return null;}
   return {
-    schemaVersion:1, date, topicIds:[...plan.topicIds],
-    objectives:plan.objectives??'', materials:[...plan.materials],
-    activity:plan.activity, problem:plan.problem??'', coding:plan.coding??'',
-    assessment:plan.assessment, language:plan.language,
+    schemaVersion:2, date, courseId:context.courseId??(scope===topics?'cse-2004':null),sectionId:context.sectionId??null,topicIds:[...plan.topicIds],
+    materials:[...plan.materials],activityIds,language:plan.language,
+    ...(lessonItems.length?{lessonItems}:{objectives:plan.objectives??'',activity:plan.activity,problem:plan.problem??'',coding:plan.coding??'',assessment:plan.assessment}),
     policy:{practice:{hints:plan.rules.hints===true,solutions:plan.rules.solutions===true,externalResearch:plan.rules.externalResearch===true},independentAssessment:{tutor:false}},
-    ...(lessonItems.length?{lessonItems}:{}),
     evidenceMode:'not-connected'
   };
 }

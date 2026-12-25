@@ -1,4 +1,4 @@
-# Product requirements — v0.4
+# Product requirements — v0.5
 
 The agreed expanded product baseline is in [PRODUCT-VISION.md](PRODUCT-VISION.md).
 
@@ -18,7 +18,7 @@ In a physical classroom with roughly 90 learners, a single educator cannot conti
 5. Faculty checks actual coverage, evidence and intervention suggestions, then approves next plan.
 
 ## Scope of the current milestone
-Course setup with reviewed text syllabus and teaching profiles; local section calendars, manual and recurrence-based date entry, strict date-list import, reusable resource references, deterministic suggested sessions and lesson templates, topic selection, phases, teaching policy draft, draft saving, approval, coverage confirmation, responsive student preview and an approved-session data contract. Topic-level teaching studio with editable text slide outlines, examples, practice, faculty review notes and manually imported AI packages; explicit faculty approval and deterministic interleaved timing. No student login, direct AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
+Course setup with reviewed text syllabus and teaching profiles; local section calendars, manual and recurrence-based date entry, strict date-list import, reusable resource references, deterministic suggested sessions and lesson templates, topic selection, phases, teaching policy draft, draft saving, approval, coverage confirmation, responsive student preview and an approved-session data contract. Topic-level teaching studio with editable text slide outlines, examples, practice, faculty review notes and manually imported AI packages; explicit faculty approval and deterministic interleaved timing. Approved-package projector view and explicitly selected practice tools for ADT/stack and array insertion, local prediction feedback with no stored learner records or live synchronization. No student login, direct AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
 
 ## Later acceptance criteria
 - Faculty can prepare and alter a real session with substantially less effort than the prior routine.

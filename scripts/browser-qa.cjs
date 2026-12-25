@@ -31,10 +31,13 @@ async function scenario(browser,name,viewport){
     const measured=await page.evaluate(()=>({
       viewport:document.documentElement.clientWidth,
       pageWidth:document.documentElement.scrollWidth,
-      screenWidth:document.querySelector('#screen').clientWidth
+      screenWidth:document.querySelector('#screen').clientWidth,
+      viewportHeight:document.documentElement.clientHeight,
+      pageHeight:document.documentElement.scrollHeight
     }));
     await page.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
     assert.ok(measured.pageWidth<=measured.viewport+2, name+' '+screen+' horizontal overflow: '+JSON.stringify(measured));
+    if(name==='desktop'&&['projector','projector-practice'].includes(screen))assert.ok(measured.pageHeight<=measured.viewportHeight+2, 'Desktop presentation requires scrolling: '+JSON.stringify(measured));
     report.push({device:name,screen,...measured,status:'pass'});
   };
   try{
@@ -106,9 +109,12 @@ async function scenario(browser,name,viewport){
     page.once('dialog',d=>d.accept());
     await page.getByRole('button',{name:'Import lesson package'}).click();
     await page.getByText('Faculty import',{exact:true}).waitFor();
+    await page.locator('input[name=activity-tool][value=adt-stack]').check();
+    await page.locator('input[name=activity-tool][value=array-insert]').check();
     await page.getByRole('button',{name:'Save draft'}).click();
     await page.getByRole('button',{name:'Student preview'}).click();
     assert.equal(await page.getByText('Public slide outline for ADT',{exact:true}).count(),0);
+    assert.equal(await page.locator('.activity-panel').count(),0);
     await page.getByRole('button',{name:'Session studio',exact:true}).click();
     assert.equal(await page.locator('#package-0-slides').inputValue(),'Public slide outline for ADT');
     page.once('dialog',d=>d.accept());
@@ -118,6 +124,47 @@ async function scenario(browser,name,viewport){
     assert.equal(await page.getByText('FACULTY_PRIVATE_GUIDE',{exact:true}).count(),0);
     await page.getByText('Independent check',{exact:true}).first().waitFor();
     await check('student-package');
+    const stack=page.locator('.activity-panel').filter({has:page.getByRole('heading',{name:'Stack ADT: predict the trace'})});
+    const array=page.locator('.activity-panel').filter({has:page.getByRole('heading',{name:'Array insertion: predict the shift'})});
+    await stack.getByRole('button',{name:'B',exact:true}).click();
+    await stack.getByText('Compare with the trace.',{exact:true}).waitFor();
+    await stack.getByRole('button',{name:'Next step'}).click();
+    await stack.getByRole('button',{name:'B',exact:true}).click();
+    await stack.getByText('Prediction matches.',{exact:true}).waitFor();
+    await array.getByRole('button',{name:'Index 3 → 4'}).click();
+    await array.getByText('Prediction matches.',{exact:true}).waitFor();
+    await array.getByRole('button',{name:'Next step'}).click();
+    await array.getByRole('button',{name:'48',exact:true}).click();
+    await array.getByRole('button',{name:'Next step'}).click();
+    await array.getByRole('button',{name:'35',exact:true}).click();
+    await array.getByRole('button',{name:'Next step'}).click();
+    await array.getByRole('button',{name:'1',exact:true}).click();
+    await array.getByRole('button',{name:'Finish trace'}).click();
+    await array.getByText(/Final array/).waitFor();
+    await check('student-practice');
+    await array.getByRole('button',{name:'Reset'}).click();
+    await array.getByRole('button',{name:'Index 3 → 4'}).waitFor();
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    await page.locator('#package-0-slides').fill('UNSAVED_PRIVATE_WORKING_EDIT');
+    await page.getByRole('button',{name:'Present approved lesson'}).click();
+    await page.getByText('Slide 1 /',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Next',exact:true}).click();
+    await page.getByText('Public slide outline for ADT',{exact:true}).waitFor();
+    assert.equal(await page.getByText('UNSAVED_PRIVATE_WORKING_EDIT',{exact:true}).count(),0);
+    assert.equal(await page.getByText('FACULTY_PRIVATE_GUIDE',{exact:true}).count(),0);
+    await check('projector');
+    for(let i=0;i<12&&!(await page.locator('.activity-panel').count());i++)await page.getByRole('button',{name:'Next',exact:true}).click();
+    await page.getByRole('heading',{name:'Stack ADT: predict the trace'}).waitFor();
+    await page.locator('.activity-panel').getByRole('button',{name:'A',exact:true}).click();
+    await page.getByText('Prediction matches.',{exact:true}).waitFor();
+    await check('projector-practice');
+    await page.getByRole('button',{name:'Exit presentation'}).click();
+    assert.equal(await page.locator('#package-0-slides').inputValue(),'UNSAVED_PRIVATE_WORKING_EDIT');
+    await page.getByRole('button',{name:'Student preview'}).click();
+    await page.getByText('Public slide outline for ADT',{exact:true}).waitFor();
+    await page.locator('.activity-panel').filter({has:page.getByRole('heading',{name:'Stack ADT: predict the trace'})}).getByRole('button',{name:'A',exact:true}).waitFor();
+    assert.equal(await page.getByText('Prediction matches.',{exact:true}).count(),0);
+
 
     await page.getByRole('button',{name:'Course setup',exact:true}).click();
     await check('course-setup');
