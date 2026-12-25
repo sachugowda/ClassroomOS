@@ -4,6 +4,11 @@ Human-controlled, agent-powered active learning for physical classrooms.
 
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
+## Faculty workspace
+Today shows the next eligible session, saved lesson sequence, later dates and coverage for the active course and section. Open classroom uses the approved snapshot and retains the existing active-room rule. Preview slides opens the lesson deck. The live Projector button shows just the public text of the released step in a full-window dialog. Exit the dialog before advancing. Help requests and the faculty practice tools stay in the teaching console. Use a separate display for private controls.
+ 
+The workspace uses CSS and a checked-in subset of Tailwind utilities. Run `npm run build:css` to regenerate them after changing utility classes (requires npm registry access). The browser workflow builds the utilities before exercising the UI. No frontend framework or network dependency at runtime.
+
 ## v0.8 · Local DSA account pilot
 
 Use Node 22.13+ or 24 for built-in SQLite. From the project root, run:

@@ -123,7 +123,7 @@ test('overview chooses the earliest upcoming eligible session, not selected or c
  const approved=approve(section,suggest(section,completedDate));
  section=complete(approved,completedDate,Object.fromEntries(approved.plans[completedDate].topicIds.map(id=>[id,'complete'])));
  const app=await mount(t,storage(stateOf(section)));
- const expectNext=()=>assert.match(app.html(),new RegExp('<h2>Next classroom session</h2>\\s*<p><strong>'+availableDate+'</strong>'));
+ const expectNext=()=>assert.ok(app.html().includes('data-next="'+availableDate+'"'));
  expectNext();
  for(const selected of [past,completedDate,laterDate]){
   app.navigate('session');

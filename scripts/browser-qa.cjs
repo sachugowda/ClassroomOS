@@ -61,7 +61,7 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.locator('#students').getByText('student_'+name,{exact:true}).waitFor();
     }
     await page.goto(base);
-    await page.getByRole('heading',{name:'Course overview'}).waitFor();
+    await page.getByRole('heading',{name:'Today'}).waitFor();
     await check('overview');
     await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
     await page.locator('#term-start').fill(dateAfter(1));
@@ -164,6 +164,11 @@ async function scenario(browser,name,viewport,teacher=null){
     await array.getByRole('button',{name:'Reset'}).click();
     await array.getByRole('button',{name:'Index 3 → 4'}).waitFor();
     await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    await page.getByRole('button',{name:'Today',exact:true}).click();
+    await page.getByRole('button',{name:'Open classroom',exact:true}).waitFor();
+    await check('today-plan');
+    await page.getByRole('button',{name:'Preview slides',exact:true}).click();
+    await page.getByRole('button',{name:'Exit presentation'}).click();
     await page.locator('#package-0-slides').fill('UNSAVED_PRIVATE_WORKING_EDIT');
     await page.getByRole('button',{name:'Present approved lesson'}).click();
     await page.getByText('Slide 1 /',{exact:false}).waitFor();
@@ -212,6 +217,11 @@ async function scenario(browser,name,viewport,teacher=null){
       await learner.getByRole('button',{name:'I need help'}).click();
       await page.locator('.live-roster').getByText('Needs help',{exact:true}).waitFor();
       await check('live-faculty-help');
+      await page.getByRole('button',{name:'Projector',exact:true}).click();
+      await page.locator('#projection[open]').waitFor();
+      await check('live-projector');
+      assert.equal(await page.locator('#projection .live-roster').count(),0);
+      await page.getByRole('button',{name:'Exit projector'}).click();
       await check('live-student-practice',learner);
       await page.getByRole('button',{name:'Pause',exact:true}).click();
       await learner.getByRole('heading',{name:'Class paused'}).waitFor();
@@ -352,6 +362,8 @@ async function scenario(browser,name,viewport,teacher=null){
 }
 (async()=>{
   await mkdir(out,{recursive:true});
+  if(process.env.GITHUB_ACTIONS==='true')require('node:child_process').execFileSync('npm',['run','build:css'],{cwd:root,stdio:'inherit'});
+  await require('node:fs/promises').copyFile(path.join(root,'src/utilities.css'),path.join(out,'utilities.css'));
   const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:root,env:{...process.env,PORT:String(port)},stdio:'inherit'});
   let browser,pilot,dir;
   try{

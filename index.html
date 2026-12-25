@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClassroomOS · Faculty workspace</title><link rel="stylesheet" href="/src/styles.css"></head>
-<body>
+<body class="workspace">
 <header class="top"><div class="brand"><span class="mark">C</span><span>ClassroomOS</span></div><span class="mode">Local prototype</span></header>
 <div class="layout"><aside><div class="aside-label">Course</div><strong id="course-name">Data Structures &amp; Algorithms</strong><span class="small" id="course-code-display">CSE-2004</span><nav aria-label="Workspace">
-<button data-view="overview" class="active">Overview</button><button data-view="setup">Course setup</button><button data-view="schedule">Academic calendar</button><button data-view="session">Session studio</button><button data-view="syllabus">Syllabus coverage</button><button data-view="student">Student preview</button></nav>
+<button data-view="overview" class="active">Today</button><button data-view="setup">Course setup</button><button data-view="schedule">Academic calendar</button><div class="nav-title">Teaching</div><button data-view="session">Session studio</button><a href="/live?role=faculty" class="room-link">Live classroom</a><button data-view="syllabus">Syllabus coverage</button><button data-view="student">Student preview</button></nav>
 <div class="aside-note">Planning stays in this browser. Live demo rooms are temporary on this computer. No real student accounts or AI.</div></aside>
-<main><div class="toolbar"><div><p class="eyebrow">Faculty workspace</p><h1 id="view-title">Course overview</h1></div><label>Section<select id="section" aria-label="Choose section"><option>A</option><option>B</option><option>C</option></select></label></div>
+<main><div class="toolbar"><div><h1 id="view-title">Today</h1></div><span id="today-label"></span><label>Section<select id="section" aria-label="Choose section"><option>A</option><option>B</option><option>C</option></select></label></div>
 <div id="notice" role="status" aria-live="polite"></div><div id="screen"></div></main></div>
 <script type="module" src="/src/app.mjs"></script></body></html>
