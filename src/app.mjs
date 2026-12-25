@@ -1,3 +1,4 @@
+import {ARRAY_CODE_ID,COMPLEXITY_ID,GROWTH_MODELS,runArrayChallenge,compareGrowth} from './dsa-labs.mjs';
 import {ACTIVITY_CATALOG,startActivity,activityPrompt,predict,advanceActivity} from './activities.mjs';
 import {presentationSlides} from './projector.mjs';
 import {activityPanel} from './teaching-ui.mjs';
@@ -21,6 +22,22 @@ const data=()=>sectionsFor(store,activeCourse)[section];
 const contractFor=d=>learnerContract(data(),d,topics(),{courseId:activeCourse,sectionId:section});
 const resetPractice=()=>{activityStates={};slideIndex=0;studentLanguage='';};
 const stateFor=id=>activityStates[id]??(activityStates[id]=startActivity(id));
+function approvedTool(id){
+ const plan=view==='projector'?contractFor(date):view==='student'?(contractFor(date)??Object.values(data().plans).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>contractFor(p.date)).find(Boolean)):null;
+ return Boolean(plan?.activityIds.includes(id)&&(view!=='projector'||presentationSlides(plan,topics())[slideIndex]?.activityId===id));
+}
+function updateLabDraft(target){
+ const id=target.dataset?.lab;
+ if(![ARRAY_CODE_ID,COMPLEXITY_ID].includes(id)||!approvedTool(id))return false;
+ const state=stateFor(id);
+ if(id===ARRAY_CODE_ID&&target.id==='lab-source')state.source=target.value.slice(0,500);
+ else if(id===ARRAY_CODE_ID&&target.id==='lab-prediction')state.prediction=target.value.slice(0,8);
+ else if(id===COMPLEXITY_ID&&target.id==='growth-size')state.size=Number(target.value);
+ else if(id===COMPLEXITY_ID&&GROWTH_MODELS.some(m=>m.id===target.dataset.model))state.predictions[target.dataset.model]=target.value;
+ else return false;
+ state.result=null;state.error='';const old=$('activity-feedback-'+id);if(old){old.hidden=true;old.closest('.growth-workspace')?.classList.remove('has-results');}
+ return true;
+}
 const topicName=id=>topics().find(t=>t.id===id)?.title??id;
 const cards=(label,value,detail='')=>'<div class="card"><div class="muted-text">'+esc(label)+'</div><div class="metric">'+esc(value)+'</div><div class="small">'+esc(detail)+'</div></div>';
 const msg=(message,error=false)=>{$('notice').innerHTML=message?'<div class="notice'+(error?' error':'')+'">'+esc(message)+'</div>':''};
@@ -95,7 +112,7 @@ function student(){
  const plan=selected?contractFor(selected.date):null;
  return '<div class="student"><section class="card"><span class="badge">Student preview · Section '+section+'</span><h2>Approved learning session</h2>'+
  (!plan?'<p>No approved session. Ask your faculty to approve one in Session Studio.</p>':'<p class="muted-text">'+esc(plan.date)+' · Prepared by faculty</p><label for="student-date">Approved session date</label><select class="full" id="student-date">'+list.map(p=>'<option'+(p.date===plan.date?' selected':'')+'>'+esc(p.date)+'</option>').join('')+'</select>'+plan.topicIds.map(id=>'<div class="task"><strong>'+esc(topicName(id))+'</strong></div>').join('')+
- (plan.materials.length?'<h3>Faculty resources</h3><p class="multiline">'+esc(plan.materials.join('\n'))+'</p>':'')+(plan.lessonItems?plan.lessonItems.map(item=>'<section class="student-topic"><h3>'+esc(topicName(item.topicId))+'</h3>'+[['objective','Learning objective'],['slides','Concept notes'],['example','Example'],['activity','Try it'],['assignment','Practice'],['exitTicket','Independent check']].map(([key,label])=>'<h4>'+esc(label)+'</h4><p class="multiline">'+esc(item[key])+'</p>'+(key==='activity'?(plan.activityIds??[]).filter(id=>ACTIVITY_CATALOG.some(a=>a.id===id&&a.topicId===item.topicId)).map(id=>activityPanel(stateFor(id))).join(''):'')).join('')+'</section>').join(''):(plan.objectives?'<h3>Learning objectives</h3><p class="multiline">'+esc(plan.objectives)+'</p>':'')+'<h3>Explore and practice</h3><p class="multiline">'+esc(plan.activity)+'</p>'+(plan.problem?'<h3>Apply your learning</h3><p class="multiline">'+esc(plan.problem)+'</p>':'')+(plan.coding?'<h3>'+(profile().domain==='programming'?'Coding challenge':'Applied assignment')+'</h3><p class="multiline">'+esc(plan.coding)+'</p>':'')+(plan.activityIds??[]).map(id=>activityPanel(stateFor(id))).join('')+'<h3>Check your understanding</h3><p class="multiline">'+esc(plan.assessment)+'</p>')+(profile().domain==='programming'?'<h3>Choose your coding language</h3><p class="small">Practice preference only; code execution is not connected.</p><select class="full" id="student-language" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===(studentLanguage||plan.language)?' selected':'')+'>'+l+'</option>').join('')+'</select>':'')+'')+'</section>'+
+ (plan.materials.length?'<h3>Faculty resources</h3><p class="multiline">'+esc(plan.materials.join('\n'))+'</p>':'')+(plan.lessonItems?plan.lessonItems.map(item=>'<section class="student-topic"><h3>'+esc(topicName(item.topicId))+'</h3>'+[['objective','Learning objective'],['slides','Concept notes'],['example','Example'],['activity','Try it'],['assignment','Practice'],['exitTicket','Independent check']].map(([key,label])=>'<h4>'+esc(label)+'</h4><p class="multiline">'+esc(item[key])+'</p>'+(key==='activity'?(plan.activityIds??[]).filter(id=>ACTIVITY_CATALOG.some(a=>a.id===id&&a.topicId===item.topicId)).map(id=>activityPanel(stateFor(id))).join(''):'')).join('')+'</section>').join(''):(plan.objectives?'<h3>Learning objectives</h3><p class="multiline">'+esc(plan.objectives)+'</p>':'')+'<h3>Explore and practice</h3><p class="multiline">'+esc(plan.activity)+'</p>'+(plan.problem?'<h3>Apply your learning</h3><p class="multiline">'+esc(plan.problem)+'</p>':'')+(plan.coding?'<h3>'+(profile().domain==='programming'?'Coding challenge':'Applied assignment')+'</h3><p class="multiline">'+esc(plan.coding)+'</p>':'')+(plan.activityIds??[]).map(id=>activityPanel(stateFor(id))).join('')+'<h3>Check your understanding</h3><p class="multiline">'+esc(plan.assessment)+'</p>')+(profile().domain==='programming'?'<h3>Choose your coding language</h3><p class="small">Language preference for future general coding tasks; the optional array lab uses a bounded Python-style teaching subset.</p><select class="full" id="student-language" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===(studentLanguage||plan.language)?' selected':'')+'>'+l+'</option>').join('')+'</select>':'')+'')+'</section>'+
  (activeCourse===DSA_ID&&plan?.topicIds.includes('queues')?'<section class="card"><h2>Try a quick DSA activity</h2><p>Customers at a bank are served in the order they arrive. Which data structure matches that behavior?</p>'+['Stack','Queue','Binary tree'].map((v,i)=>'<button class="secondary answer" data-action="answer" data-answer="'+i+'">'+esc(v)+'</button>').join('')+
  (answer!==null?'<div class="task" role="status">'+(answer===1?'Correct! A queue serves the earliest arrival first (FIFO).':'Try again: which structure removes the earliest inserted item?')+'</div>':'')+
  '<p class="small">Example rule-based exercise. It is not an AI tutor, a recorded assessment, or a live student account.</p></section>':'')+'</div>';
@@ -132,7 +149,9 @@ function render(){
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
+$('screen').addEventListener('input',e=>{updateLabDraft(e.target);});
 $('screen').addEventListener('change',async e=>{
+ if(updateLabDraft(e.target))return;
  if(e.target.id==='student-language'){studentLanguage=e.target.value;return;}
  if(['session-date','student-date'].includes(e.target.id)){date=e.target.value;draft=null;answer=null;resetPractice();render()}
  if(e.target.id==='course-select'){try{switchCourse(e.target.value);msg('Course switched.')}catch(err){msg(err.message,true);render();}return;}
@@ -169,6 +188,22 @@ $('screen').addEventListener('click',e=>{
  if(action==='slide-prev'||action==='slide-next'){
    if(view!=='projector')return;slideIndex+=action==='slide-next'?1:-1;render();$('slide-content')?.focus();return;
  }
+ if(action==='lab-run'||action==='lab-compare'){
+   const id=b.dataset.tool;
+   if(!approvedTool(id)||id!==(action==='lab-run'?ARRAY_CODE_ID:COMPLEXITY_ID))throw new Error('This lab is not approved here.');
+   const state=stateFor(id);
+   state.error='';state.result=null;
+   try{
+     if(id===ARRAY_CODE_ID){
+       state.source=$('lab-source').value;state.prediction=$('lab-prediction').value;
+       state.result=runArrayChallenge(state.source,state.prediction);
+     }else{
+       state.size=Number($('growth-size').value);state.predictions=Object.fromEntries(GROWTH_MODELS.map(m=>[m.id,$('growth-'+m.id).value]));
+       state.result={size:state.size,rows:compareGrowth(state.size,state.predictions)};
+     }
+   }catch(err){state.error=err.message;}
+   render();$('activity-feedback-'+id)?.focus();return;
+ }
  if(['activity-predict','activity-next','activity-reset'].includes(action)){
    const plan=view==='projector'?contractFor(date):view==='student'?(contractFor(date)??Object.values(data().plans).sort((a,b)=>a.date.localeCompare(b.date)).map(p=>contractFor(p.date)).find(Boolean)):null;
    const id=b.dataset.tool;
@@ -178,7 +213,7 @@ $('screen').addEventListener('click',e=>{
    if(action==='activity-predict')activityStates[id]=predict(state,activityPrompt(state)?.choices[Number(b.dataset.choice)]);
    if(action==='activity-next')activityStates[id]=advanceActivity(state);
    if(action==='activity-reset')activityStates[id]=startActivity(id);
-   render();$(action==='activity-predict'||activityStates[id].done?'activity-feedback-'+id:'activity-question-'+id)?.focus();return;
+   render();$(id===ARRAY_CODE_ID?'lab-source':id===COMPLEXITY_ID?'growth-size':action==='activity-predict'||activityStates[id].done?'activity-feedback-'+id:'activity-question-'+id)?.focus();return;
  }
  if(action==='calendar')move('schedule');
  if(action==='studio'){date=nextSessionDate();draft=null;move('session')}
