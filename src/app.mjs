@@ -35,7 +35,7 @@ function updateLabDraft(target){
  else if(id===COMPLEXITY_ID&&target.id==='growth-size')state.size=Number(target.value);
  else if(id===COMPLEXITY_ID&&GROWTH_MODELS.some(m=>m.id===target.dataset.model))state.predictions[target.dataset.model]=target.value;
  else return false;
- state.result=null;state.error='';const old=$('activity-feedback-'+id);if(old){old.hidden=true;old.closest('.growth-workspace')?.classList.remove('has-results');}
+ state.result=null;state.error='';const old=$('activity-feedback-'+id);if(old){old.hidden=true;old.closest('.growth-workspace,.coding-lab')?.classList.remove('has-results');}
  return true;
 }
 const topicName=id=>topics().find(t=>t.id===id)?.title??id;
