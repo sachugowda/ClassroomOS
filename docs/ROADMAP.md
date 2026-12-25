@@ -7,16 +7,19 @@ See [Product vision](PRODUCT-VISION.md) for the agreed product and orchestration
 ## Milestone 2 — faculty preparation (merged)
 - [x] Recurring teaching dates, date-list import, editable lesson templates, draft storage, reusable resource references.
 - [x] Versioned approved-session handoff placeholder; desktop/mobile browser QA and automatic screenshot workflow.
-## Milestone 3A — course setup and pedagogy (draft PR)
+## Milestone 3A — course setup and pedagogy (merged)
 - [x] Local custom course creation, faculty-confirmed text syllabus, course switching and independent per-section state.
 - [x] Course-specific teaching profile and guidance selection, local pedagogy-aware templates.
 - [ ] Faculty verification of real calendar, PDF/doc extraction, syllabus corrections/versioning and flexible section setup.
-## Milestone 3B — Faculty Agent and lesson packages (in progress)
+## Milestone 3B — Faculty Agent and lesson packages (first slice merged)
 - [x] First orchestration boundary: validated topic-level artifact package, deterministic explain/activity agenda, local templates, manual authorized AI brief/import, faculty editing and approval, explicit public projection.
 - [ ] Automated authorized model provider adapters, bounded server-side skill registry, verified resource ingestion, rich presentation/slide export, audit and revision history.
 - [ ] Faculty usability and accuracy review using the first DSA class.
-## Milestone 3C — reusable active-learning tools
-- First ADT/stack simulation and complexity activity, objective-linked evidence, accessible mobile alternatives; verify upstream candidates.
+## Milestone 3C — reusable active-learning tools (in progress)
+- [x] Local projector-ready approved lesson package; text slides, visible controls and keyboard navigation. No PPTX export yet.
+- [x] Explicit faculty opt-in for DSA stack ADT and array insertion traces; predict, reveal, explain, reset; mobile and paper alternatives; no saved scores.
+- [x] Issue #6 prototype follow-ups: v2 scope-safe handoff, course/section context from UI, guidance-aware teaching notes.
+- [ ] Complexity activity, activity evidence contract and upstream tool audit. Test with faculty before classroom deployment.
 ## Milestone 3D — first live classroom slice
 - Authenticated backend, section membership, server-side release/pause/advance state machine, real-time reconnect and student preview of approved materials.
 - Two topics and two activities, faculty controls, safe assessment mode.
