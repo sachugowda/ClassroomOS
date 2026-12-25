@@ -3,8 +3,8 @@
 <title>ClassroomOS · Faculty workspace</title><link rel="stylesheet" href="/src/styles.css"></head>
 <body>
 <header class="top"><div class="brand"><span class="mark">C</span><span>ClassroomOS</span></div><span class="mode">Local prototype</span></header>
-<div class="layout"><aside><div class="aside-label">Course</div><strong>Data Structures &amp; Algorithms</strong><span class="small">CSE-2004</span><nav aria-label="Workspace">
-<button data-view="overview" class="active">Overview</button><button data-view="schedule">Academic calendar</button><button data-view="session">Session studio</button><button data-view="syllabus">Syllabus coverage</button><button data-view="student">Student preview</button></nav>
+<div class="layout"><aside><div class="aside-label">Course</div><strong id="course-name">Data Structures &amp; Algorithms</strong><span class="small" id="course-code-display">CSE-2004</span><nav aria-label="Workspace">
+<button data-view="overview" class="active">Overview</button><button data-view="setup">Course setup</button><button data-view="schedule">Academic calendar</button><button data-view="session">Session studio</button><button data-view="syllabus">Syllabus coverage</button><button data-view="student">Student preview</button></nav>
 <div class="aside-note">Changes stay in this browser. No student accounts or live AI yet.</div></aside>
 <main><div class="toolbar"><div><p class="eyebrow">Faculty workspace</p><h1 id="view-title">Course overview</h1></div><label>Section<select id="section" aria-label="Choose section"><option>A</option><option>B</option><option>C</option></select></label></div>
 <div id="notice" role="status" aria-live="polite"></div><div id="screen"></div></main></div>

@@ -65,8 +65,9 @@ async function mount(t,persistence){
   navigate(view){nodes.nav.handlers.click({target:{closest:()=>({dataset:{view}})}});},
   action(action,more={}){nodes.screen.handlers.click({target:{closest:()=>({dataset:{action,...more}})}});},
   selectDate(value){nodes.screen.handlers.change({target:{id:'session-date',value}});},
+  switchCourse(value){return nodes.screen.handlers.change({target:{id:'course-select',value}});},
   submit(id,values={},fields=[],intent){
-   for(const [name,value] of Object.entries(values))nodes[name]={value:String(value)};
+   for(const [name,value] of Object.entries(values))nodes[name]=typeof value==='boolean'?{checked:value}:{value:String(value)};
    nodes.screen.handlers.submit({target:{id,fields},submitter:{value:intent},preventDefault(){}});
   }
  };
@@ -170,4 +171,20 @@ test('queue activity appears only for an approved lesson covering queues',async 
  app.action('cancel',{date:d});
  app.navigate('student');
  assert.doesNotMatch(app.html(),/Try a quick DSA activity/);
+});
+
+test('course onboarding, pedagogy choice, custom syllabus and DSA data survive reload',async t=>{
+ const date=offsetDate(7),original=setDates(makeSection(),[date]),persistence=storage(stateOf(original));
+ const app=await mount(t,persistence);app.navigate('setup');
+ assert.match(app.html(),/Teaching profile/);
+ app.submit('new-course-form',{'course-code':'PHY-101','course-title':'Physics','course-source':'','course-syllabus':'Motion | Velocity | 30','syllabus-verified':true,'new-domain':'general','new-pedagogy':'inquiry','new-autonomy':'guided','new-notes':'Use short experiments'});
+ assert.match(app.notice(),/Course created/);
+ assert.deepEqual(persistence.state().A.dates,[date]);
+ assert.deepEqual(persistence.state().customCourses['phy-101'].sections.A.dates,[]);
+ app.navigate('schedule');app.submit('calendar-form',{dates:date,duration:60,language:'Not applicable','section-materials':''});
+ app.navigate('session');assert.match(app.html(),/Velocity/);assert.match(app.html(),/hypothesis/);assert.doesNotMatch(app.html(),/Abstract data types/);
+ await app.reload();app.navigate('syllabus');assert.match(app.html(),/Velocity/);
+ app.navigate('setup');await app.switchCourse('cse-2004');app.navigate('syllabus');
+ assert.match(app.html(),/Abstract data types/);assert.doesNotMatch(app.html(),/Velocity/);
+ assert.deepEqual(persistence.state().A.dates,[date]);
 });

@@ -4,7 +4,7 @@ Human-controlled, agent-powered active learning for physical classrooms.
 
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
-## Second delivery: faculty preparation (v0.2)
+## Current development: course setup and pedagogy (v0.3)
 
 A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
 
@@ -28,6 +28,7 @@ This prototype uses browser-local storage and deterministic rules. Lesson templa
 
 ## Architecture and roadmap
 
+- [Agreed product vision](docs/PRODUCT-VISION.md)
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Milestones](docs/ROADMAP.md)

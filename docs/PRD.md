@@ -1,4 +1,6 @@
-# Product requirements — v0.1
+# Product requirements — v0.3
+
+The agreed expanded product baseline is in [PRODUCT-VISION.md](PRODUCT-VISION.md).
 
 ## Problem
 In a physical classroom with roughly 90 learners, a single educator cannot continuously observe every learner's reasoning. Conventional digital tools can add preparation and administrative burden. ClassroomOS must reduce workload while increasing meaningful student practice.
@@ -16,7 +18,7 @@ In a physical classroom with roughly 90 learners, a single educator cannot conti
 5. Faculty checks actual coverage, evidence and intervention suggestions, then approves next plan.
 
 ## Scope of the current milestone
-Local section calendars, manual and recurrence-based date entry, strict date-list import, reusable resource references, deterministic suggested sessions and lesson templates, topic selection, phases, teaching policy draft, draft saving, approval, coverage confirmation, responsive student preview and an approved-session data contract. No student login, AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
+Course setup with reviewed text syllabus and teaching profiles; local section calendars, manual and recurrence-based date entry, strict date-list import, reusable resource references, deterministic suggested sessions and lesson templates, topic selection, phases, teaching policy draft, draft saving, approval, coverage confirmation, responsive student preview and an approved-session data contract. No student login, AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
 
 ## Later acceptance criteria
 - Faculty can prepare and alter a real session with substantially less effort than the prior routine.

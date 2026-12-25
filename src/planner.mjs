@@ -1,5 +1,5 @@
 import { topics } from './curriculum.mjs';
-const topicIds = new Set(topics.map(t => t.id));
+
 export const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
   const d = new Date(s+'T00:00:00Z');
   return !Number.isNaN(+d) && d.toISOString().slice(0,10)===s;
@@ -19,20 +19,20 @@ export function setDates(section, values) {
 export function remainingDates(section, today) {
   return section.dates.filter(d=>d>=today && !section.cancelled.includes(d) && section.plans[d]?.state!=='completed');
 }
-export function backlog(section) {
-  return topics.filter(t=>section.coverage[t.id]!=='complete');
+export function backlog(section,scope=topics) {
+  return scope.filter(t=>section.coverage[t.id]!=='complete');
 }
-export function coverageStats(section) {
-  const completed=topics.filter(t=>section.coverage[t.id]==='complete').length;
-  return {completed,total:topics.length,pending:topics.length-completed};
+export function coverageStats(section,scope=topics) {
+  const completed=scope.filter(t=>section.coverage[t.id]==='complete').length;
+  return {completed,total:scope.length,pending:scope.length-completed};
 }
-export function suggest(section, date) {
+export function suggest(section, date,scope=topics) {
   if (!section.dates.includes(date)||section.cancelled.includes(date)||section.plans[date]?.state==='completed') throw new Error('Select an available classroom date.');
   const budget=section.duration;
   const intro=Math.min(10,Math.floor(budget/6));
   const exit=Math.min(10,Math.floor(budget/6));
   const work=budget-intro-exit;
-  const candidates=backlog(section);
+  const candidates=backlog(section,scope);
   const selected=[];
   let allocated=0;
   for (const topic of candidates) {
@@ -51,15 +51,16 @@ export function suggest(section, date) {
     state:'draft'
   };
 }
-export function approve(section,plan) {
+export function approve(section,plan,scope=topics) {
+  const topicIds=new Set(scope.map(t=>t.id));
   if(!section.dates.includes(plan.date)||section.cancelled.includes(plan.date)||section.plans[plan.date]?.state==='completed') throw new Error('This session cannot be approved.');
   if (!plan.topicIds.length || new Set(plan.topicIds).size!==plan.topicIds.length || plan.topicIds.some(id=>!topicIds.has(id))) throw new Error('Select one or more valid, distinct syllabus topics.');
   if (!plan.phases.every(p=>Number.isInteger(p.minutes)&&p.minutes>=0) || plan.phases.reduce((s,p)=>s+p.minutes,0)!==section.duration) throw new Error('Phase minutes must add up to the section duration.');
   return {...section,plans:{...section.plans,[plan.date]:{...structuredClone(plan),state:'approved'}}};
 }
-export function saveDraft(section,plan) {
+export function saveDraft(section,plan,scope=topics) {
   if(section.plans[plan.date]?.state==='approved') throw new Error('This session is already approved. Approve edits to replace it.');
-  const checked=approve(section,plan);
+  const checked=approve(section,plan,scope);
   return {...checked,plans:{...checked.plans,[plan.date]:{...checked.plans[plan.date],state:'draft'}}};
 }
 export function discardDraft(section,date) {
@@ -85,10 +86,10 @@ export function toggleCancellation(section,date) {
   const cancelled=section.cancelled.includes(date)?section.cancelled.filter(d=>d!==date):[...section.cancelled,date];
   return {...section,cancelled};
 }
-export function capacity(section,today) {
+export function capacity(section,today,scope=topics) {
   const dates=remainingDates(section,today);
   const minutes=dates.length*section.duration;
   const suggestedContentMinutes=dates.length*(section.duration-2*Math.min(10,Math.floor(section.duration/6)));
-  const estimatedBacklog=backlog(section).reduce((s,t)=>s+(section.coverage[t.id]==='partial'?Math.ceil(t.minutes/2):t.minutes),0);
+  const estimatedBacklog=backlog(section,scope).reduce((s,t)=>s+(section.coverage[t.id]==='partial'?Math.ceil(t.minutes/2):t.minutes),0);
   return {available:dates.length,minutes,suggestedContentMinutes,estimatedBacklog,shortfall:Math.max(0,estimatedBacklog-suggestedContentMinutes)};
 }
