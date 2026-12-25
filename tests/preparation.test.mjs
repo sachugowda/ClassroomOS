@@ -62,3 +62,15 @@ test('saved faculty draft is private until explicit approval',async()=>{
  assert.ok(learnerContract(approved,d));
  assert.throws(()=>saveDraft(approved,p));
 });
+
+test('discarding a draft preserves teaching date and never removes an approved session',async()=>{
+ const {saveDraft,discardDraft}=await import('../src/planner.mjs');
+ const d='2027-02-01',s=setDates(makeSection(),[d]),p=suggest(s,d);
+ const a=saveDraft(s,p),discarded=discardDraft(a,d);
+ assert.deepEqual(discarded.dates,[d]);
+ assert.equal(discarded.plans[d],undefined);
+ assert.ok(a.plans[d]);
+ assert.throws(()=>discardDraft(approve(s,p),d));
+ assert.throws(()=>discardDraft(s,d));
+ assert.deepEqual(setDates(discarded,[]).dates,[]);
+});

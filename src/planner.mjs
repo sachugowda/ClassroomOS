@@ -62,6 +62,12 @@ export function saveDraft(section,plan) {
   const checked=approve(section,plan);
   return {...checked,plans:{...checked.plans,[plan.date]:{...checked.plans[plan.date],state:'draft'}}};
 }
+export function discardDraft(section,date) {
+  if(section.plans[date]?.state!=='draft') throw new Error('Only saved drafts can be discarded.');
+  const plans={...section.plans};
+  delete plans[date];
+  return {...section,plans};
+}
 export function complete(section,date,actual) {
   const plan=section.plans[date];
   if (plan?.state!=='approved' || section.cancelled.includes(date)) throw new Error('Complete an approved, available session first.');

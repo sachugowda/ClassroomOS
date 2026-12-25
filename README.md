@@ -19,8 +19,8 @@ Open http://localhost:3000 on the development computer. Node.js 20+ is required.
 
 1. Open Academic calendar; choose term dates, teaching weekdays and excluded holidays, generate dates for review, or import a single-column CSV/text file with YYYY-MM-DD dates. Add reusable resource references and save. Generation/import merges with existing dates, while the final date list remains editable.
 2. Cancel an upcoming class and review the remaining capacity.
-3. Open Session Studio, select a date and topics, choose Prepare from selected topics, edit the objectives, activity, applied problem, coding task and assessment. Save a private draft or approve it for student preview.
-4. Open Student preview to see the approved objectives and sample interactive exercise.
+3. Open Session Studio, select a date and topics, choose Prepare from selected topics, edit the objectives, activity, applied problem, coding task and assessment. Save a draft (hidden from student preview), reopen it without losing edits, or approve it for student preview. Discard saved drafts explicitly if you need to free their dates.
+4. Open Student preview to see the approved objectives and (for an approved queue lesson) a sample interactive exercise.
 5. Return to Session Studio and record actual coverage. Verify the pending syllabus changes.
 6. Switch sections to see independent state.
 
