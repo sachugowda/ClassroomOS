@@ -239,7 +239,15 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.getByRole('button',{name:'Release next step'}).waitFor();
       await page.getByRole('button',{name:'Release next step'}).click();
       await learner.getByRole('heading',{name:'Array insertion: predict the shift'}).waitFor();
+      const [projectionTab]=await Promise.all([
+        page.waitForEvent('popup'),page.evaluate(()=>{window.open(location.href,'_blank');})
+      ]);
+      await projectionTab.getByRole('button',{name:'Projector',exact:true}).click();
+      await projectionTab.locator('#projection[open]').waitFor();
       page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'End class'}).click();
+      await projectionTab.locator('#projection[open] #projected-step').getByRole('heading',{name:'Ended',exact:true}).waitFor();
+      assert.equal(await projectionTab.locator('#projection .live-roster').count(),0);
+      await projectionTab.close();
       await learner.getByRole('heading',{name:'Class ended'}).waitFor();
       assert.equal(await learner.locator('.activity-panel').count(),0);
       learner.once('dialog',d=>d.accept());await learner.getByRole('button',{name:'Leave / join another room'}).click();

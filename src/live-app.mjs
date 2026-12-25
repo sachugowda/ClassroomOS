@@ -33,11 +33,9 @@ function host(s){
  const title=stage?stage.title:s.status==='ended'?'Class ended':'Ready to teach';
  const publicStep=stage&&s.status==='active'?content(stage):'<h2>'+esc(label(s.status))+'</h2>';
  const sheet=$('projection');
- if(sheet?.open){
-  if(s.status==='ended')sheet.close();
-  else if(sheet.dataset.revision!==String(s.revision)){
-   $('projected-step').innerHTML=publicStep;sheet.dataset.revision=String(s.revision);
-  }
+ // Keep private reports covered even if another tab ends the class.
+ if(sheet?.open&&sheet.dataset.revision!==String(s.revision)){
+  $('projected-step').innerHTML=publicStep;sheet.dataset.revision=String(s.revision);
  }
  const note=pilot?'Students sign in at /login in a separate browser profile.':'Open the <a href="/live" target="_blank" rel="noopener">student join page</a> in another tab.';
  $('live-screen').innerHTML='<div class="host-heading"><div><div class="flex items-center gap-3"><span class="approved">'+esc(label(s.status))+'</span><span>Room <b class="room-id">'+esc(s.code)+'</b></span></div><h1>'+esc(title)+'</h1></div>'+
