@@ -77,6 +77,48 @@ async function scenario(browser,name,viewport){
     await page.getByText(/No approved session/).waitFor();
     assert.equal(await page.getByRole('button',{name:'Queue',exact:true}).count(),0);
     await check('student-cancelled');
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    for(const input of await page.locator('input[name=topic]:checked').all())await input.uncheck();
+    await page.locator('input[name=topic][value=adt]').check();
+    await page.locator('input[name=topic][value=arrays]').check();
+    await page.getByRole('button',{name:'Build lesson package'}).click();
+    await page.getByText(/Lesson package prepared/).waitFor();
+    assert.equal(await page.locator('input[name=phase]').count(),5);
+    assert.equal(await page.locator('input[name=phase]').evaluateAll(inputs=>inputs.reduce((n,i)=>n+Number(i.value),0)),60);
+    await page.locator('#package-0-slides').fill('Public slide outline for ADT');
+    await page.locator('#package-0-teachingNotes').fill('FACULTY_PRIVATE_GUIDE');
+    await check('faculty-package');
+    await page.getByText('Use your own AI assistant',{exact:true}).click();
+    await page.getByRole('button',{name:'Prepare AI brief'}).click();
+    assert.match(await page.locator('#ai-brief').inputValue(),/CSE-2004/);
+    const imported={schemaVersion:1,items:[]};
+    for(const [i,topicId] of ['adt','arrays'].entries()){
+      const item={topicId};
+      for(const field of ['objective','slides','example','activity','assignment','exitTicket','teachingNotes','expectedEvidence'])item[field]=await page.locator('#package-'+i+'-'+field).inputValue();
+      imported.items.push(item);
+    }
+    await page.locator('#ai-response').fill('not JSON');
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Import lesson package'}).click();
+    await page.getByText(/Invalid JSON/).waitFor();
+    assert.equal(await page.locator('#package-0-slides').inputValue(),'Public slide outline for ADT');
+    await page.locator('#ai-response').fill(JSON.stringify(imported));
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Import lesson package'}).click();
+    await page.getByText('Faculty import',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Save draft'}).click();
+    await page.getByRole('button',{name:'Student preview'}).click();
+    assert.equal(await page.getByText('Public slide outline for ADT',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    assert.equal(await page.locator('#package-0-slides').inputValue(),'Public slide outline for ADT');
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Approve session'}).click();
+    await page.getByRole('button',{name:'Student preview'}).click();
+    await page.getByText('Public slide outline for ADT',{exact:true}).waitFor();
+    assert.equal(await page.getByText('FACULTY_PRIVATE_GUIDE',{exact:true}).count(),0);
+    await page.getByText('Independent check',{exact:true}).first().waitFor();
+    await check('student-package');
+
     await page.getByRole('button',{name:'Course setup',exact:true}).click();
     await check('course-setup');
     await page.locator('#course-code').fill('PHY-101');
