@@ -15,14 +15,15 @@ See [Product vision](PRODUCT-VISION.md) for the agreed product and orchestration
 - [x] First orchestration boundary: validated topic-level artifact package, deterministic explain/activity agenda, local templates, manual authorized AI brief/import, faculty editing and approval, explicit public projection.
 - [ ] Automated authorized model provider adapters, bounded server-side skill registry, verified resource ingestion, rich presentation/slide export, audit and revision history.
 - [ ] Faculty usability and accuracy review using the first DSA class.
-## Milestone 3C — reusable active-learning tools (in progress)
+## Milestone 3C — reusable active-learning tools (prototype merged)
 - [x] Local projector-ready approved lesson package; text slides, visible controls and keyboard navigation. No PPTX export yet.
 - [x] Explicit faculty opt-in for DSA stack ADT and array insertion traces; predict, reveal, explain, reset; mobile and paper alternatives; no saved scores.
 - [x] Issue #6 prototype follow-ups: v2 scope-safe handoff, course/section context from UI, guidance-aware teaching notes.
 - [x] Bounded Python-style array accumulator coding lab with predictions, syntax errors and public cases; exact operation-count growth comparison with n/2n predictions. Both require faculty opt-in and reset locally.
 - [ ] Activity evidence contract, upstream tool audit and isolated general-purpose execution service. Test with faculty before classroom deployment.
 ## Milestone 3D — first live classroom slice
-- Authenticated backend, section membership, server-side release/pause/advance state machine, real-time reconnect and student preview of approved materials.
+- [x] Local in-memory, loopback-only room server, approved package snapshot, faculty release/pause/resume/end, temporary anonymous learner tokens, polling/reconnect and explicit progress reports. 30 concurrent synthetic HTTP clients test isolation and release/report lifecycle; not an institutional pilot.
+- [ ] Authenticated backend, section membership, server-side release/pause/advance state machine, real-time reconnect and student preview of approved materials.
 - Two topics and two activities, faculty controls, safe assessment mode.
 ## Milestone 4 — LearnHarness tutor
 - Pin and audit source, license, SDK/provider compatibility, isolated learner context, approved scope and tool policy, evidence event mapping. No generic chatbot substitution.

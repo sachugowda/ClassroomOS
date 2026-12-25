@@ -1,3 +1,4 @@
+import {liveApi} from './live-api.mjs';
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
@@ -8,10 +9,12 @@ const server=createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,'http://localhost');
     const pathname=decodeURIComponent(url.pathname);
+    if(!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(req.headers.host??'')){res.writeHead(403);res.end('Loopback only');return;}
+    if(pathname.startsWith('/api/live/')){await liveApi(req,res,pathname);return;}
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
-    if(pathname!=='/'&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
-    const path=resolve(root,pathname==='/'?'index.html':'.'+pathname);
-    if(!path.startsWith(resolve(root)+sep)||!types[extname(path)]){res.writeHead(404);res.end('Not found');return;}
+    if(pathname!=='/'&&pathname!=='/live'&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
+    const path=resolve(root,pathname==='/'?'index.html':pathname==='/live'?'live.html':'.'+pathname);
+    if((pathname.startsWith('/src/')&&!path.startsWith(resolve(root,'src')+sep))||!path.startsWith(resolve(root)+sep)||!types[extname(path)]){res.writeHead(404);res.end('Not found');return;}
     if(!(await stat(path)).isFile()) throw new Error('Not found');
     const body=await readFile(path);
     res.writeHead(200,{'Content-Type':types[extname(path)],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});

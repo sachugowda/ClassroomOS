@@ -26,16 +26,16 @@ async function scenario(browser,name,viewport){
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const check=async(screen)=>{
-    await page.locator('#screen').waitFor({state:'visible'});
-    const measured=await page.evaluate(()=>({
+  const check=async(screen,target=page)=>{
+    await target.locator('#screen,#live-screen').waitFor({state:'visible'});
+    const measured=await target.evaluate(()=>({
       viewport:document.documentElement.clientWidth,
       pageWidth:document.documentElement.scrollWidth,
-      screenWidth:document.querySelector('#screen').clientWidth,
+      screenWidth:document.querySelector('#screen,#live-screen').clientWidth,
       viewportHeight:document.documentElement.clientHeight,
       pageHeight:document.documentElement.scrollHeight
     }));
-    await page.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
+    await target.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
     assert.ok(measured.pageWidth<=measured.viewport+2, name+' '+screen+' horizontal overflow: '+JSON.stringify(measured));
     if(name==='desktop'&&['projector','projector-practice','projector-complexity','projector-coding'].includes(screen))assert.ok(measured.pageHeight<=measured.viewportHeight+2, 'Desktop presentation requires scrolling: '+JSON.stringify(measured));
     report.push({device:name,screen,...measured,status:'pass'});
@@ -166,6 +166,58 @@ async function scenario(browser,name,viewport){
     assert.equal(await page.getByText('Prediction matches.',{exact:true}).count(),0);
 
 
+    // A separate browser context is a distinct temporary learner, not a preview.
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Open live classroom demo'}).click();
+    await page.waitForURL('**/live?role=faculty');
+    const roomCode=await page.locator('.live-code').innerText();
+    await check('live-faculty-waiting');
+    const learnerContext=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile'});
+    try{
+      const learner=await learnerContext.newPage();learner.on('pageerror',e=>errors.push(e.message));
+      await learner.goto(base+'/live');await learner.locator('#join-code').fill(roomCode);
+      await learner.getByRole('button',{name:'Join room'}).click();
+      await learner.getByRole('heading',{name:'Waiting for faculty'}).waitFor();
+      assert.equal(await learner.getByText('Public slide outline for ADT',{exact:true}).count(),0);
+      await check('live-student-waiting',learner);
+      await page.getByRole('button',{name:'Start class'}).click();
+      await learner.getByText('Public slide outline for ADT',{exact:true}).waitFor();
+      assert.equal(await learner.locator('.activity-panel').count(),0);
+      assert.equal(await learner.getByText('FACULTY_PRIVATE_GUIDE',{exact:true}).count(),0);
+      assert.equal(await learner.getByText('Independent check',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'Release next step'}).click();
+      await learner.getByRole('heading',{name:'Stack ADT: predict the trace'}).waitFor();
+      await learner.getByRole('button',{name:'A',exact:true}).click();
+      await learner.getByText('Prediction matches.',{exact:true}).waitFor();
+      await learner.getByRole('button',{name:'I need help'}).click();
+      await page.locator('.live-roster').getByText('Needs help',{exact:true}).waitFor();
+      await check('live-faculty-help');
+      await check('live-student-practice',learner);
+      await page.getByRole('button',{name:'Pause',exact:true}).click();
+      await learner.getByRole('heading',{name:'Class paused'}).waitFor();
+      assert.equal(await learner.getByRole('button',{name:'I finished the task'}).count(),0);
+      await page.getByRole('button',{name:'Resume'}).click();
+      await learner.getByText('Prediction matches.',{exact:true}).waitFor();
+      await learner.getByRole('button',{name:'I finished the task'}).click();
+      await page.locator('.live-roster').getByText('Finished (reported)',{exact:true}).waitFor();
+      await learner.reload();
+      await learner.getByText(/Current report: Finished \(reported\)/).waitFor();
+      await page.getByRole('button',{name:'Release next step'}).click();
+      await learner.getByText('Concept notes',{exact:true}).waitFor();
+      assert.equal(await learner.locator('.activity-panel').count(),0);
+      await page.reload();
+      await page.getByRole('button',{name:'Release next step'}).waitFor();
+      await page.getByRole('button',{name:'Release next step'}).click();
+      await learner.getByRole('heading',{name:'Array insertion: predict the shift'}).waitFor();
+      page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'End class'}).click();
+      await learner.getByRole('heading',{name:'Class ended'}).waitFor();
+      assert.equal(await learner.locator('.activity-panel').count(),0);
+      learner.once('dialog',d=>d.accept());await learner.getByRole('button',{name:'Leave / join another room'}).click();
+      await learner.getByRole('heading',{name:'Enter your room code'}).waitFor();
+    }finally{await learnerContext.close();}
+    await page.goto(base);
+
     // New lesson: approve both labs, predict, debug, inspect counts, then project the same public tools.
     await page.getByRole('button',{name:'Session studio',exact:true}).click();
     await page.locator('#session-date').selectOption(generated[2]);
@@ -278,6 +330,7 @@ async function scenario(browser,name,viewport){
   let browser;
   try{
     await waitForServer();
+    assert.equal((await fetch(base+'/src/..%2fscripts%2flive-room.mjs')).status,404);
     browser=await chromium.launch({headless:true});
     const outcomes=await Promise.allSettled([
       scenario(browser,'desktop',{width:1440,height:900}),
