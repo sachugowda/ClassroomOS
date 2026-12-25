@@ -1,5 +1,6 @@
 import {validDate,normalizeDates} from './planner.mjs';
 import {topics} from './curriculum.mjs';
+import {publicPackage} from './faculty-studio.mjs';
 
 // All calendar calculations are date-only (UTC), independent of timezone/DST.
 export function generateDates({start,end,weekdays,excluded=[]}) {
@@ -72,15 +73,18 @@ export function prepareLesson(topicIds,language,scope=topics,profile={pedagogy:"
 
 // This is a versioned handoff contract, not the upstream LearnHarness API.
 // Only approved, non-cancelled lessons can be exposed through this adapter.
-export function learnerContract(section, date){
+export function learnerContract(section, date,scope=topics){
   const plan=section.plans[date];
   if(plan?.state!=='approved'||section.cancelled.includes(date)) return null;
+  let lessonItems=[];
+  if(plan.lessonPackage){try{lessonItems=publicPackage(plan.lessonPackage,plan.topicIds,scope);}catch{return null;}}
   return {
     schemaVersion:1, date, topicIds:[...plan.topicIds],
     objectives:plan.objectives??'', materials:[...plan.materials],
     activity:plan.activity, problem:plan.problem??'', coding:plan.coding??'',
     assessment:plan.assessment, language:plan.language,
     policy:{practice:{hints:plan.rules.hints===true,solutions:plan.rules.solutions===true,externalResearch:plan.rules.externalResearch===true},independentAssessment:{tutor:false}},
+    ...(lessonItems.length?{lessonItems}:{}),
     evidenceMode:'not-connected'
   };
 }

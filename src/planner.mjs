@@ -1,4 +1,5 @@
 import { topics } from './curriculum.mjs';
+import {validatePackage} from './faculty-studio.mjs';
 
 export const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
   const d = new Date(s+'T00:00:00Z');
@@ -56,7 +57,9 @@ export function approve(section,plan,scope=topics) {
   if(!section.dates.includes(plan.date)||section.cancelled.includes(plan.date)||section.plans[plan.date]?.state==='completed') throw new Error('This session cannot be approved.');
   if (!plan.topicIds.length || new Set(plan.topicIds).size!==plan.topicIds.length || plan.topicIds.some(id=>!topicIds.has(id))) throw new Error('Select one or more valid, distinct syllabus topics.');
   if (!plan.phases.every(p=>Number.isInteger(p.minutes)&&p.minutes>=0) || plan.phases.reduce((s,p)=>s+p.minutes,0)!==section.duration) throw new Error('Phase minutes must add up to the section duration.');
-  return {...section,plans:{...section.plans,[plan.date]:{...structuredClone(plan),state:'approved'}}};
+  const clean=structuredClone(plan);
+  if(clean.lessonPackage)clean.lessonPackage=validatePackage(clean.lessonPackage,clean.topicIds,scope);
+  return {...section,plans:{...section.plans,[plan.date]:{...clean,state:'approved'}}};
 }
 export function saveDraft(section,plan,scope=topics) {
   if(section.plans[plan.date]?.state==='approved') throw new Error('This session is already approved. Approve edits to replace it.');

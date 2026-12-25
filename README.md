@@ -4,7 +4,7 @@ Human-controlled, agent-powered active learning for physical classrooms.
 
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
-## Current development: course setup and pedagogy (v0.3)
+## Current development: Faculty Teaching Studio (v0.4)
 
 A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
 
@@ -19,12 +19,12 @@ Open http://localhost:3000 on the development computer. Node.js 20+ is required.
 
 1. Open Academic calendar; choose term dates, teaching weekdays and excluded holidays, generate dates for review, or import a single-column CSV/text file with YYYY-MM-DD dates. Add reusable resource references and save. Generation/import merges with existing dates, while the final date list remains editable.
 2. Cancel an upcoming class and review the remaining capacity.
-3. Open Session Studio, select a date and topics, choose Prepare from selected topics, edit the objectives, activity, applied problem, coding task and assessment. Save a draft (hidden from student preview), reopen it without losing edits, or approve it for student preview. Discard saved drafts explicitly if you need to free their dates.
+3. Open Session Studio, select a date and topics (try ADT and arrays), and choose Build lesson package. Review per-topic slide outlines, examples, activities, practice, exit questions and faculty-only review notes. Adjust the proposed explain/activity sequence and confirm before approval. Optional: expand Use your own AI assistant, prepare and review the brief, copy it into an authorized assistant, then paste the returned JSON. No account connection is established. Existing session-wide templates work without a package. Save a private draft or explicitly approve for student preview.
 4. Open Student preview to see the approved objectives and (for an approved queue lesson) a sample interactive exercise.
 5. Return to Session Studio and record actual coverage. Verify the pending syllabus changes.
 6. Switch sections to see independent state.
 
-This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. No credentials or API requests are needed. PDF/calendar-file extraction, custom syllabus mapping, model-powered preparation and provider configuration remain pending. It is **not** a live multi-user classroom, an AI tutor, a secure assessment platform, or an actual code runner. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
+This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. No credentials or API requests are needed. PDF/calendar-file extraction, automated model-powered preparation, provider configuration, full slide files and interactive simulations remain pending. The manual AI import is untrusted text reviewed by faculty; no data is transmitted automatically. Faculty-only fields are excluded from the student view but the browser storage is not a security boundary. It is **not** a live multi-user classroom, an AI tutor, a secure assessment platform, or an actual code runner. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
 
 ## Architecture and roadmap
 
@@ -48,4 +48,4 @@ npx playwright install chromium
 node scripts/browser-qa.cjs
 ```
 
-The test launches a local server, uses synthetic course data, checks the calendar/draft/approval/quiz/cancellation workflow and horizontal overflow, and saves PNG screenshots and a JSON report in ignored `qa-artifacts/`. The GitHub Actions Browser QA workflow also uploads these artifacts. Actual visual review of the screenshots is separate from automated checks. No student records, provider credentials or external AI calls are required.
+The test launches a local server, uses synthetic course data, checks the calendar/draft/approval/quiz/cancellation and faculty-studio import workflow and horizontal overflow, and saves PNG screenshots and a JSON report in ignored `qa-artifacts/`. The GitHub Actions Browser QA workflow also uploads these artifacts. Actual visual review of the screenshots is separate from automated checks. No student records, provider credentials or external AI calls are required.
