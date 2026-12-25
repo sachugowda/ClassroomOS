@@ -1,3 +1,4 @@
+import {todayPage,icon} from './workspace.mjs';
 import {launchLive} from './live-client.mjs';
 import {ARRAY_CODE_ID,COMPLEXITY_ID,GROWTH_MODELS,runArrayChallenge,compareGrowth} from './dsa-labs.mjs';
 import {ACTIVITY_CATALOG,startActivity,activityPrompt,predict,advanceActivity} from './activities.mjs';
@@ -56,12 +57,8 @@ function move(next){if(next!==view){answer=null;resetPractice();}view=next;docum
 function nextSessionDate(){return data().dates.find(d=>d>=today()&&!data().cancelled.includes(d)&&data().plans[d]?.state!=='completed')??'';}
 function updateDate(){const s=data();if(!s.dates.includes(date)||s.cancelled.includes(date)){date=s.dates.find(d=>d>=today()&&!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed')??s.dates.find(d=>!s.cancelled.includes(d))??'';}return date;}
 function overview(){
- const s=data(),c=capacity(s,today(),topics()),p=coverageStats(s,topics()),next=nextSessionDate();
- return '<div class="grid">'+cards('Syllabus coverage',p.completed+'/'+p.total,'Topics confirmed complete')+cards('Upcoming sessions',c.available,c.minutes+' available minutes')+cards('Estimated content gap',c.shortfall+' min','Planning estimate, not mastery')+'</div>'+
- '<div class="grid two"><section class="card"><h2>Next classroom session</h2>'+
- (next?'<p><strong>'+esc(next)+'</strong> · '+s.duration+' min · Section '+section+'</p><p class="muted-text">'+esc(s.plans[next]?.topicIds.map(topicName).join(' · ')||backlog(s,topics())[0]?.title||'All topics marked covered')+'</p><button class="primary" data-action="studio">Open session studio</button>':'<p class="muted-text">No future, available session. Add teaching dates or review past sessions in Session Studio.</p><button class="primary" data-action="calendar">Add teaching dates</button>')+
- '</section><section class="card"><h2>Planning attention</h2><p>'+ (c.shortfall?'The estimated remaining content exceeds available guided learning time. Review durations or add sessions; no compulsory topics are removed.':'Your current estimated teaching capacity covers the remaining backlog. Review with faculty judgment.')+'</p><button class="secondary" data-action="syllabus">Review syllabus</button></section></div>'+
- '<section class="card"><h2>Course coverage</h2>'+course().modules.map(m=>{let n=m.topics.filter(([id])=>s.coverage[id]==='complete').length;return '<div class="row"><div><strong>'+esc(m.name)+'</strong><div class="small">'+n+' of '+m.topics.length+' topics</div></div><div class="meter"><div class="progress"><span data-width="'+Math.round(n/m.topics.length*100)+'%"></span></div></div></div>'}).join('')+'<p class="small">Coverage is faculty-confirmed teaching progress, not student mastery.</p></section>';
+ const s=data(),next=nextSessionDate();
+ return todayPage({s,next,section,topicName,coverage:coverageStats(s,topics()),capacity:capacity(s,today(),topics()),ready:contractFor(next)?.lessonItems?.length});
 }
 function calendar(){
  const s=data();
@@ -138,16 +135,20 @@ function setup(){
  '<section class="card"><h2>Create another course</h2><p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
 }
 function readProfile(prefix,domain){return {pedagogy:$(prefix+'-pedagogy').value,autonomy:$(prefix+'-autonomy').value,notes:$(prefix+'-notes').value,domain};}
-const titles={setup:'Course setup',overview:'Course overview',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview',projector:'Classroom presentation'};
+const titles={setup:'Course setup',overview:'Today',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview',projector:'Classroom presentation'};
 function render(){
  document.body?.classList.toggle('projector-mode',view==='projector');
  $('view-title').textContent=titles[view];
+ if($('today-label'))$('today-label').textContent=view==='overview'?new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
  if($('course-name'))$('course-name').textContent=course().title;
  if($('course-code-display'))$('course-code-display').textContent=course().code;
  $('screen').innerHTML=({overview,setup,schedule:calendar,session,syllabus,student,projector})[view]();
  // CSP permits only external scripts; set progress bar widths through safe DOM style properties.
  document.querySelectorAll('.progress span').forEach(el=>{const w=el.dataset.width;if(w)el.style.width=w});
 }
+const icons={overview:'today',setup:'book',schedule:'clock',session:'edit',syllabus:'chart',student:'student'};
+document.querySelectorAll('nav button,nav a').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(icons[el.dataset.view]??'screen')));
+const logo=document.querySelector('.mark');if(logo)logo.innerHTML=icon('layers');
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
 $('screen').addEventListener('input',e=>{updateLabDraft(e.target);});
@@ -180,8 +181,14 @@ $('screen').addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  try{
  const action=b.dataset.action;
- if(action==='launch-live'){
-   const plan=contractFor(date);if(view!=='session'||!plan?.lessonItems?.length)throw new Error('Approve a lesson package before starting a room.');
+ if(action==='upcoming'){date=b.dataset.date;draft=null;move('session');return;}
+ if(action==='today-preview'||action==='today-live'){
+   date=nextSessionDate();draft=null;
+   if(!contractFor(date)?.lessonItems?.length)throw new Error('Approve a lesson package first.');
+   if(action==='today-preview'){move('projector');$('slide-content')?.focus();return;}
+ }
+ if(action==='launch-live'||action==='today-live'){
+   const plan=contractFor(date);if(!['session','overview'].includes(view)||!plan?.lessonItems?.length)throw new Error('Approve a lesson package before starting a room.');
    if(!globalThis.confirm('Open the existing active room in this tab, or create a temporary demo from this saved approved lesson? Use synthetic participants only.'))return;
    b.disabled=true;try{await launchLive({...plan,lessonItems:plan.lessonItems.map(item=>({...item,title:topicName(item.topicId)}))});}finally{b.disabled=false;}return;
  }

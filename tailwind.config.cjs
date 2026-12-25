@@ -1,0 +1,1 @@
+module.exports={content:['./src/workspace.mjs','./src/live-app.mjs'],corePlugins:['display','alignItems','justifyContent','gap','flex','minWidth'],blocklist:['hidden','grid','block','inline','table','contents','container']};
