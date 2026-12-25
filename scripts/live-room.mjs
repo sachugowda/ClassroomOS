@@ -28,20 +28,25 @@ export function createLiveRooms({now=Date.now,maxRooms=16,ttlMs=4*60*60*1000,max
  const rooms=new Map(),credentials=new Map();
  function sweep(){for(const [id,r] of rooms)if(now()-r.created>=ttlMs){rooms.delete(id);credentials.delete(r.host);for(const t of r.students.keys())credentials.delete(t);}}
  function auth(key,role){sweep();const c=credentials.get(key);if(!c||role&&c.role!==role)fail('Session access expired or unavailable.',401);return {r:rooms.get(c.id),c};}
- function create(contract){
+ function create(contract,actor){
+  if(actor&&(actor.role!=='faculty'||contract?.courseId!=='cse-2004'||!['A','B','C'].includes(contract.sectionId)))fail('Faculty DSA access required.',403);
   sweep();if(rooms.size>=maxRooms)fail('Local room limit reached; restart the demo or wait for expiration.',429);
   const stages=buildLiveStages(contract),course=string(contract.courseId,150),section=string(contract.sectionId,30),date=string(contract.date,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!course||!section)fail('Invalid course context.');
   let id=code();while(rooms.has(id))id=code();const host=token();
   const r={id,host,course,section,date,stages,index:-1,status:'waiting',revision:0,created:now(),students:new Map()};
-  rooms.set(id,r);credentials.set(host,{id,role:'faculty'});return {token:host,code:id};
+  rooms.set(id,r);credentials.set(host,{id,role:'faculty',name:actor?.name});return {token:host,code:id};
  }
- function join(joinCode){
+ function join(joinCode,actor){
   sweep();if(typeof joinCode!=='string'||!/^[0-9A-F]{10}$/.test(joinCode))fail('Enter a valid room code.',404);
   const r=rooms.get(joinCode);if(!r||r.status==='ended')fail('Room is unavailable.',404);
+  if(actor){
+   if(actor.role!=='student'||actor.section!==r.section)fail('This room is outside your enrolment.',403);
+   for(const [key,s] of r.students)if(s.name===actor.name)return {token:key,label:s.label};
+  }
   if(r.students.size>=maxStudents)fail('This room is full.',429);
-  const key=token(),label='Learner '+String(r.students.size+1).padStart(2,'0');
-  r.students.set(key,{label,progress:new Map()});credentials.set(key,{id:r.id,role:'student'});return {token:key,label};
+  const key=token(),label=actor?.name??'Learner '+String(r.students.size+1).padStart(2,'0');
+  r.students.set(key,{label,name:actor?.name,progress:new Map()});credentials.set(key,{id:r.id,role:'student',name:actor?.name});return {token:key,label};
  }
  function snapshot(key){
   const {r,c}=auth(key);const current=r.index>=0?r.stages[r.index]:null;
@@ -64,11 +69,18 @@ export function createLiveRooms({now=Date.now,maxRooms=16,ttlMs=4*60*60*1000,max
   else fail('That classroom action is not available.',409);
   r.revision++;return snapshot(key);
  }
- function progress(key,status,revision,index){
+ function progress(key,status,revision,index,save){
   const {r}=auth(key,'student');
   if(r.status!=='active'||revision!==r.revision||index!==r.index||!['practice','independent'].includes(r.stages[r.index]?.kind))fail('This activity is not accepting reports. Refresh and try again.',409);
   if(!statuses.includes(status))fail('Choose a supported progress report.');
-  r.students.get(key).progress.set(index,status);return snapshot(key);
+  const student=r.students.get(key);
+  save?.(r.id,{date:r.date,section:r.section,index,current:r.stages[index],label:student.label,progress:status});
+  student.progress.set(index,status);return snapshot(key);
  }
- return {create,join,snapshot,control,progress};
+ function authorize(key,actor){
+  const {r,c}=auth(key);
+  if(c.name!==actor.name||c.role!==actor.role||(c.role==='student'&&actor.section!==r.section))fail('Room access unavailable.',401);
+  return r.id;
+ }
+ return {create,join,snapshot,control,progress,authorize};
 }

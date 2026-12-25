@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSA roster · ClassroomOS</title><link rel="stylesheet" href="/src/styles.css"></head>
+<body><header class="top"><div class="brand"><span class="mark">C</span>ClassroomOS</div><span class="mode">Local pilot</span></header>
+<main class="live-main"><div class="toolbar"><div><p class="eyebrow">CSE-2004 · DSA</p><h1>Section roster</h1></div><a href="/">Workspace</a></div>
+<p id="account-error" role="alert"></p>
+<div class="grid two"><section class="card"><h2>Enrol a student</h2>
+<p class="small">Synthetic accounts only. Use a made-up username and open the student sign-in page in a separate browser profile.</p>
+<form id="enrol"><label for="name">Username</label><input id="name" type="text" placeholder="learner01" required maxlength="32" autocomplete="off">
+<label for="section">Section</label><select id="section" class="full"><option>A</option><option>B</option><option>C</option></select>
+<div class="actions"><button class="primary">Create student login</button></div></form>
+<div id="credentials" class="notice" hidden><p>Save this login privately. The password is shown only once.</p><p id="secret"></p><button id="dismiss" class="secondary">Hide credentials</button></div></section>
+<section class="card"><h2 id="count">Students</h2><div id="students" class="live-roster"></div></section></div>
+<section class="card"><div class="row"><h2>Recent student reports</h2><button id="refresh" class="secondary">Refresh</button></div>
+<p class="small">Latest self-report per learner and step, up to 100 entries. These reports stay on this computer after class. They do not measure mastery.</p>
+<div id="reports"></div></section></main></body></html>

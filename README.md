@@ -4,7 +4,22 @@ Human-controlled, agent-powered active learning for physical classrooms.
 
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
-## Current development: Local live classroom orchestration (v0.7)
+## v0.8 · Local DSA account pilot
+
+Use Node 22.13+ or 24 for built-in SQLite. From the project root, run:
+
+```sh
+npm run bootstrap
+npm run pilot
+```
+
+Run bootstrap only once per database. Save the generated teacher login privately. Open http://localhost:3100, sign in, and choose **Roster**. Create a made-up username in A, B or C and save its generated password before dismissing it. Open the same address in a **separate browser profile** for the learner. Cookies are shared between tabs. Use synthetic data only.
+
+In the faculty profile, approve a DSA lesson package in Session Studio, launch the live room and share its code. Only the matching section can join. Release practice and submit a learner report. Open Roster to review the latest report per step. Restarting the server clears rooms but keeps accounts, section assignments and reports. The roster shows the 100 most recently updated entries. This pilot supports one faculty account and one DSA section per student. Planning still uses browser storage, isolated from the original demo by port. Custom courses remain available for planning only.
+
+The default database is `data/private/pilot.sqlite` (ignored by Git). To start a separate test database, use a different CLASSROOM_DB path outside public source folders for both commands. No password recovery, institutional identity, real-student deployment, campus network access, or retention automation yet. No AI calls. The faculty can see initial synthetic credentials. Do not reuse these passwords.
+
+## Anonymous demo (v0.7 workflow)
 
 A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
 
@@ -25,7 +40,7 @@ Open http://localhost:3000 on the development computer. Node.js 20+ is required.
 6. Return to Session Studio and record actual coverage. Verify the pending syllabus changes.
 7. Switch sections to see independent state.
 
-This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. No credentials or API requests are needed. PDF/calendar-file extraction, automated model-powered preparation, provider configuration, full slide files and broader interactive simulations and isolated general-purpose execution remain pending. The manual AI import is untrusted text reviewed by faculty; no data is transmitted automatically. Faculty-only fields are excluded from the student view but the browser storage is not a security boundary. The new loopback-only server supports temporary multi-client demonstration rooms, not real classroom deployment. Room creation is unauthenticated; random role tokens restrict room actions, not institutional identity. No LAN access, durable persistence, enrollment, AI tutor, secure assessment platform or general-purpose code runner. Room expiry (4 hours) or server restart clears all temporary reports; learners may rejoin with a new anonymous label after leaving. The limited teaching interpreter is deliberately not a Python/C/C++ runtime. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
+This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. The anonymous demo needs no account or external provider. PDF/calendar-file extraction, automated model-powered preparation, provider configuration, full slide files and broader interactive simulations and isolated general-purpose execution remain pending. The manual AI import is untrusted text reviewed by faculty; no data is transmitted automatically. Faculty-only fields are excluded from the student view but the browser storage is not a security boundary. The new loopback-only server supports temporary multi-client demonstration rooms, not real classroom deployment. Room creation is unauthenticated; random role tokens restrict room actions, not institutional identity. No LAN access, durable persistence, enrollment, AI tutor, secure assessment platform or general-purpose code runner. Room expiry (4 hours) or server restart clears all temporary reports; learners may rejoin with a new anonymous label after leaving. The limited teaching interpreter is deliberately not a Python/C/C++ runtime. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
 
 ## Architecture and roadmap
 

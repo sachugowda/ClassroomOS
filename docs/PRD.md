@@ -1,4 +1,4 @@
-# Product requirements — v0.7
+# Product requirements — v0.8
 
 The agreed expanded product baseline is in [PRODUCT-VISION.md](PRODUCT-VISION.md).
 
@@ -28,3 +28,6 @@ Course setup with reviewed text syllabus and teaching profiles; local section ca
 - Separate student records, provider credentials, consent and access control; no student data in source repo.
 - Record observable evidence, uncertainty, and faculty-confirmed academic decisions separately.
 - Validate with synthetic data, a few consenting students, then concurrent-load tests before 90-student sections.
+
+## v0.8 · Local DSA account pilot
+Separate pilot process on loopback port 3100. Node 22.13+ SQLite stores one bootstrap faculty account, synthetic students, A/B/C membership, hashed session identifiers and latest self-reports per room/step/username. Passwords use salted scrypt and sessions expire after eight hours. Sign-in throttling is process-wide (60 attempts/minute). Faculty creates student credentials. Pilot rooms require both an authenticated user and a matching room token, with section checks and deduplicated rejoining. The anonymous demo on port 3000 stays independent. Lesson approval remains browser-local and rooms remain ephemeral. Real institution identity, roster changes, password recovery, HTTPS hosting, privacy and retention controls, PostgreSQL migration and 90-device testing remain pending.
