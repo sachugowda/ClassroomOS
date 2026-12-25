@@ -20,27 +20,46 @@ async function waitForServer(){
   }
   throw new Error('Local ClassroomOS server failed to start.');
 }
-async function scenario(browser,name,viewport){
-  const context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile',timezoneId:'UTC'});
+async function scenario(browser,name,viewport,teacher=null){
+  const base='http://127.0.0.1:'+(teacher?3200:3199);
+  let studentPassword;
+  async function signIn(target,user,password){
+    await target.goto(base+'/login');
+    await target.locator('#name').fill(user);
+    await target.locator('#password').fill(password);
+    await target.getByRole('button',{name:'Sign in'}).click();
+    await target.waitForURL(base+(user==='teacher'?'/':'/live'));
+  }
+  const context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name.endsWith('mobile'),hasTouch:name.endsWith('mobile'),timezoneId:'UTC'});
   const page=await context.newPage();
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const check=async(screen,target=page)=>{
-    await target.locator('#screen,#live-screen').waitFor({state:'visible'});
+    await target.locator('#screen,#live-screen,#students').waitFor({state:'visible'});
     const measured=await target.evaluate(()=>({
       viewport:document.documentElement.clientWidth,
       pageWidth:document.documentElement.scrollWidth,
-      screenWidth:document.querySelector('#screen,#live-screen').clientWidth,
+      screenWidth:document.querySelector('#screen,#live-screen,#students').clientWidth,
       viewportHeight:document.documentElement.clientHeight,
       pageHeight:document.documentElement.scrollHeight
     }));
     await target.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
     assert.ok(measured.pageWidth<=measured.viewport+2, name+' '+screen+' horizontal overflow: '+JSON.stringify(measured));
-    if(name==='desktop'&&['projector','projector-practice','projector-complexity','projector-coding'].includes(screen))assert.ok(measured.pageHeight<=measured.viewportHeight+2, 'Desktop presentation requires scrolling: '+JSON.stringify(measured));
+    if(name.endsWith('desktop')&&['projector','projector-practice','projector-complexity','projector-coding'].includes(screen))assert.ok(measured.pageHeight<=measured.viewportHeight+2, 'Desktop presentation requires scrolling: '+JSON.stringify(measured));
     report.push({device:name,screen,...measured,status:'pass'});
   };
   try{
+    if(teacher){
+      await signIn(page,'teacher',teacher.password);
+      await page.getByRole('link',{name:'Roster'}).click();
+      await page.locator('#name').fill('student_'+name);
+      await page.getByRole('button',{name:'Create student login'}).click();
+      await page.locator('#secret').waitFor({state:'visible'});
+      studentPassword=(await page.locator('#secret').innerText()).split(' / ')[1];
+      await page.locator('#dismiss').click();
+      await page.locator('#students').getByText('student_'+name,{exact:true}).waitFor();
+    }
     await page.goto(base);
     await page.getByRole('heading',{name:'Course overview'}).waitFor();
     await check('overview');
@@ -173,10 +192,10 @@ async function scenario(browser,name,viewport){
     await page.waitForURL('**/live?role=faculty');
     const roomCode=await page.locator('.live-code').innerText();
     await check('live-faculty-waiting');
-    const learnerContext=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile'});
+    const learnerContext=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name.endsWith('mobile'),hasTouch:name.endsWith('mobile')});
     try{
       const learner=await learnerContext.newPage();learner.on('pageerror',e=>errors.push(e.message));
-      await learner.goto(base+'/live');await learner.locator('#join-code').fill(roomCode);
+      if(teacher)await signIn(learner,'student_'+name,studentPassword);else await learner.goto(base+'/live');await learner.locator('#join-code').fill(roomCode);
       await learner.getByRole('button',{name:'Join room'}).click();
       await learner.getByRole('heading',{name:'Waiting for faculty'}).waitFor();
       assert.equal(await learner.getByText('Public slide outline for ADT',{exact:true}).count(),0);
@@ -215,6 +234,13 @@ async function scenario(browser,name,viewport){
       assert.equal(await learner.locator('.activity-panel').count(),0);
       learner.once('dialog',d=>d.accept());await learner.getByRole('button',{name:'Leave / join another room'}).click();
       await learner.getByRole('heading',{name:'Enter your room code'}).waitFor();
+      if(teacher){
+        await learner.locator('#logout').click();await learner.waitForURL(base+'/login');
+        await page.getByRole('link',{name:'Roster'}).click();
+        await page.locator('#reports').getByText(new RegExp('student_'+name)).waitFor();
+        await check('roster',page);
+        assert.ok(await page.locator('#refresh,#reports strong').evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).whiteSpace==='nowrap')));
+      }
     }finally{await learnerContext.close();}
     await page.goto(base);
 
@@ -320,14 +346,14 @@ async function scenario(browser,name,viewport){
     assert.deepEqual(errors,[],name+' page JS errors');
   }catch(err){
     report.push({device:name,status:'fail',message:err.message,errors});
-    await page.screenshot({path:path.join(out,name+'-failure.png'),fullPage:true}).catch(()=>{});
+    if(!teacher)await page.screenshot({path:path.join(out,name+'-failure.png'),fullPage:true}).catch(()=>{});
     throw err;
   }finally{await context.close();}
 }
 (async()=>{
   await mkdir(out,{recursive:true});
   const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:root,env:{...process.env,PORT:String(port)},stdio:'inherit'});
-  let browser;
+  let browser,pilot,dir;
   try{
     await waitForServer();
     assert.equal((await fetch(base+'/src/..%2fscripts%2flive-room.mjs')).status,404);
@@ -338,7 +364,18 @@ async function scenario(browser,name,viewport){
     ]);
     const failures=outcomes.filter(x=>x.status==='rejected');
     if(failures.length)throw new Error(failures.map(x=>x.reason.message).join('\n'));
-    console.log('Desktop/mobile browser QA passed.');
+    const fs=require('node:fs/promises');
+    dir=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'classroomos-qa-'));
+    const file=path.join(dir,'pilot.sqlite');
+    const {accounts}=await import('./accounts.mjs');
+    const db=accounts(file);
+    const teacher=await db.create('teacher','faculty');db.close();
+    pilot=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{cwd:root,env:{...process.env,PORT:'3200',CLASSROOM_DB:file},stdio:['ignore','pipe','inherit']});
+    await require('node:events').once(pilot.stdout,'data');
+    for(const [device,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
+      await scenario(browser,'pilot_'+device,viewport,teacher);
+    }
+    console.log('Desktop/mobile demo and pilot browser QA passed.');
   }catch(error){
     console.error(error);
     if(!report.some(x=>x.status==='fail'))report.push({status:'fail',message:error.message});
@@ -346,6 +383,7 @@ async function scenario(browser,name,viewport){
   }finally{
     await writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
     if(browser)await browser.close();
-    server.kill();
+    server.kill();pilot?.kill();
+    if(dir)await require('node:fs/promises').rm(dir,{recursive:true,force:true});
   }
 })();
