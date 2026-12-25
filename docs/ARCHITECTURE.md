@@ -1,0 +1,27 @@
+# Architecture decision record — initial design
+
+## Decision
+Start with a local, dependency-free prototype so faculty can test the workflow immediately. Evolve toward a TypeScript modular monolith and PostgreSQL when validating multi-user integration. Use a separate hardened code execution service. No premature microservices.
+
+## Logical modules
+- Course / Curriculum: versioned official scope, outcomes and prerequisite relationships. Faculty verifies parsed topics.
+- Academic planning: section calendars, cancellations, capacity, estimated duration, reorderable backlog. Deterministic solver/heuristics with optional LLM recommendations. Report infeasible coverage explicitly.
+- Session orchestration: editable draft -> approved -> live -> completed, with cancellation, policy revisions and audit. Current prototype supports draft/approved/completed and calendar cancellation only.
+- Faculty assistant: document ingestion, lesson drafts, reusable activity selection, assessment drafts, rescheduling recommendations. Human approves.
+- Tutor adapter: per-learner LearnHarness instance/context, approved lesson contract, policy checks, authorized provider routes. Verify upstream integration and isolation before real deployment.
+- Tool registry: approved tool manifests, validated arguments, activity lifecycle, controlled result events. Use OpenDSA where suitable, Monaco editor and isolated Judge0 service as candidates.
+- Evidence: immutable observation events with objective, rubric, source, timestamp, trust/provenance and optional learner identifiers kept out of Git. Separate evidence, instructor-confirmed progress, mastery hypotheses and official grades.
+
+## Data model for future persistence
+Course, Module, Topic, Prerequisite, CourseSection, Enrollment, CalendarEvent, Material, SessionDraft, PublishedSessionVersion, ActivityDefinition, ToolPolicy, LearnerSession, Attempt, EvidenceEvent, CoverageRecord, InterventionRequest, ProviderEntitlement. Include tenant/section/user boundaries, audit logs and retention policy; no raw student identities in prompts unless specifically necessary and authorized.
+
+## Security and deployment gates
+Role-based access, server-side session permission checks, bounded concurrency, isolation of learner state, protected credentials, quotas and fail-closed assessment mode. Untrusted code must run outside the main app with CPU, memory, time and network restrictions. Use synthetic data until institutional approval and privacy safeguards. Course coverage is not mastery. Network serving is not enabled in the local prototype.
+
+## Current code
+- src/curriculum.mjs: paraphrased course map, estimated durations.
+- src/planner.mjs: pure calendar, coverage and approval functions.
+- src/app.mjs: local browser workflow with per-section state.
+- scripts/serve.mjs: loopback-only static dev server.
+
+Prototype estimates assume fixed introduction and assessment reserves, not optimal scheduling. A partial topic is provisionally estimated at half its original time. These need faculty calibration, explicit dependencies and scheduling validation.
