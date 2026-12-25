@@ -36,3 +36,15 @@ This prototype uses browser-local storage and deterministic rules. Lesson templa
 - [Course scope](src/curriculum.mjs), mapped from the [public CSE-2004 syllabus](https://iiitbhopal.ac.in/Document/ss/CSE-2004.html)
 
 Third-party projects are candidates, not bundled dependencies. Review applicable source, content, and provider terms before reuse or deployment. A project-wide license decision is pending that audit.
+
+### Browser QA (optional development tooling)
+
+The app itself remains dependency-free. For desktop (1440×900) and mobile (390×844) browser smoke tests, install Playwright only in your development environment:
+
+```sh
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+node scripts/browser-qa.cjs
+```
+
+The test launches a local server, uses synthetic course data, checks the calendar/draft/approval/quiz/cancellation workflow and horizontal overflow, and saves PNG screenshots and a JSON report in ignored `qa-artifacts/`. The GitHub Actions Browser QA workflow also uploads these artifacts. Actual visual review of the screenshots is separate from automated checks. No student records, provider credentials or external AI calls are required.

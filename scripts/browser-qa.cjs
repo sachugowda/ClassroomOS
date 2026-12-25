@@ -1,0 +1,110 @@
+/* Browser smoke test. Requires test-only Playwright and Chromium; no AI or real student data. */
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {mkdir,writeFile} = require('node:fs/promises');
+const path = require('node:path');
+const root=path.resolve(__dirname,'..');
+const out=path.join(root,'qa-artifacts');
+const port=3199,base='http://127.0.0.1:'+port;
+const report=[];
+const dateAfter=offset=>{
+  const d=new Date();d.setUTCDate(d.getUTCDate()+offset);
+  return d.toISOString().slice(0,10);
+};
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitForServer(){
+  for(let n=0;n<60;n++){
+    try{if((await fetch(base)).ok)return;}catch{}
+    await sleep(250);
+  }
+  throw new Error('Local ClassroomOS server failed to start.');
+}
+async function scenario(browser,name,viewport){
+  const context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile',timezoneId:'UTC'});
+  const page=await context.newPage();
+  page.setDefaultTimeout(10000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const check=async(screen)=>{
+    await page.locator('#screen').waitFor({state:'visible'});
+    const measured=await page.evaluate(()=>({
+      viewport:document.documentElement.clientWidth,
+      pageWidth:document.documentElement.scrollWidth,
+      screenWidth:document.querySelector('#screen').clientWidth
+    }));
+    await page.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
+    assert.ok(measured.pageWidth<=measured.viewport+2, name+' '+screen+' horizontal overflow: '+JSON.stringify(measured));
+    report.push({device:name,screen,...measured,status:'pass'});
+  };
+  try{
+    await page.goto(base);
+    await page.getByRole('heading',{name:'Course overview'}).waitFor();
+    await check('overview');
+    await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
+    await page.locator('#term-start').fill(dateAfter(1));
+    await page.locator('#term-end').fill(dateAfter(15));
+    await page.getByRole('button',{name:'Generate dates for review'}).click();
+    const generated=(await page.locator('#dates').inputValue()).trim().split(/\n/);
+    assert.ok(generated.length>=4);
+    await page.locator('#section-materials').fill('Synthetic DSA worksheet');
+    await page.getByRole('button',{name:'Save calendar'}).click();
+    await page.getByText('Calendar saved.',{exact:true}).waitFor();
+    await check('calendar');
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    const date=await page.locator('#session-date').inputValue();
+    for(const input of await page.locator('input[name=topic]:checked').all())await input.uncheck();
+    await page.locator('input[name=topic][value=queues]').check();
+    await page.getByRole('button',{name:'Prepare from selected topics'}).click();
+    await page.locator('#objectives').fill('Explain FIFO using a synthetic classroom queue.');
+    await page.getByRole('button',{name:'Save draft'}).click();
+    assert.equal(await page.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+    await check('faculty-draft');
+    await page.getByRole('button',{name:'Student preview'}).click();
+    await page.getByText(/No approved session/).waitFor();
+    assert.equal(await page.getByText('Explain FIFO using a synthetic classroom queue.',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'Session studio',exact:true}).click();
+    assert.equal(await page.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+    await page.getByRole('button',{name:'Approve session'}).click();
+    await page.getByRole('button',{name:'Student preview'}).click();
+    await page.getByText('Explain FIFO using a synthetic classroom queue.',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Queue',exact:true}).click();
+    await page.getByText(/Correct! A queue serves/).waitFor();
+    await check('student-approved');
+    await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
+    await page.locator('button[data-action=cancel][data-date="'+date+'"]').click();
+    await page.getByRole('button',{name:'Student preview'}).click();
+    await page.getByText(/No approved session/).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Queue',exact:true}).count(),0);
+    await check('student-cancelled');
+    assert.deepEqual(errors,[],name+' page JS errors');
+  }catch(err){
+    report.push({device:name,status:'fail',message:err.message,errors});
+    await page.screenshot({path:path.join(out,name+'-failure.png'),fullPage:true}).catch(()=>{});
+    throw err;
+  }finally{await context.close();}
+}
+(async()=>{
+  await mkdir(out,{recursive:true});
+  const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:root,env:{...process.env,PORT:String(port)},stdio:'inherit'});
+  let browser;
+  try{
+    await waitForServer();
+    browser=await chromium.launch({headless:true});
+    const outcomes=await Promise.allSettled([
+      scenario(browser,'desktop',{width:1440,height:900}),
+      scenario(browser,'mobile',{width:390,height:844})
+    ]);
+    const failures=outcomes.filter(x=>x.status==='rejected');
+    if(failures.length)throw new Error(failures.map(x=>x.reason.message).join('\n'));
+    console.log('Desktop/mobile browser QA passed.');
+  }catch(error){
+    console.error(error);
+    if(!report.some(x=>x.status==='fail'))report.push({status:'fail',message:error.message});
+    process.exitCode=1;
+  }finally{
+    await writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
+    if(browser)await browser.close();
+    server.kill();
+  }
+})();
