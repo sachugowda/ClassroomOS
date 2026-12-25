@@ -16,7 +16,7 @@ In a physical classroom with roughly 90 learners, a single educator cannot conti
 5. Faculty checks actual coverage, evidence and intervention suggestions, then approves next plan.
 
 ## Scope of the current milestone
-Local section calendars, manual date entry, deterministic suggested sessions, topic selection, phases, teaching policy draft, approval, coverage confirmation, responsive student preview. No student login, AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
+Local section calendars, manual and recurrence-based date entry, strict date-list import, reusable resource references, deterministic suggested sessions and lesson templates, topic selection, phases, teaching policy draft, draft saving, approval, coverage confirmation, responsive student preview and an approved-session data contract. No student login, AI model calls, gradebook, real-time coordination, document upload, coding runtime or backend persistence.
 
 ## Later acceptance criteria
 - Faculty can prepare and alter a real session with substantially less effort than the prior routine.

@@ -4,9 +4,9 @@ Human-controlled, agent-powered active learning for physical classrooms.
 
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
-## First milestone: local faculty workflow (v0.1)
+## Second delivery: faculty preparation (v0.2)
 
-A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try separate section calendars, cancellation-aware capacity, syllabus-backed session suggestions, editable activities, faculty approval, actual coverage, and a student preview.
+A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
 
 ```sh
 npm test
@@ -17,14 +17,14 @@ Open http://localhost:3000 on the development computer. Node.js 20+ is required.
 
 ### Try the workflow
 
-1. Open Academic calendar, enter actual class dates or fill example dates, and save.
+1. Open Academic calendar; choose term dates, teaching weekdays and excluded holidays, generate dates for review, or import a single-column CSV/text file with YYYY-MM-DD dates. Add reusable resource references and save. Generation/import merges with existing dates, while the final date list remains editable.
 2. Cancel an upcoming class and review the remaining capacity.
-3. Open Session Studio, select a date, review and edit the draft, and approve it.
+3. Open Session Studio, select a date and topics, choose Prepare from selected topics, edit the objectives, activity, applied problem, coding task and assessment. Save a private draft or approve it for student preview.
 4. Open Student preview to see the approved objectives and sample interactive exercise.
 5. Return to Session Studio and record actual coverage. Verify the pending syllabus changes.
 6. Switch sections to see independent state.
 
-This prototype uses browser-local storage and deterministic rules. It is **not** a live multi-user classroom, an AI tutor, a secure assessment platform, or an actual code runner. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
+This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. No credentials or API requests are needed. PDF/calendar-file extraction, custom syllabus mapping, model-powered preparation and provider configuration remain pending. It is **not** a live multi-user classroom, an AI tutor, a secure assessment platform, or an actual code runner. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
 
 ## Architecture and roadmap
 
