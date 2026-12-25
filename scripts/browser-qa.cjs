@@ -31,10 +31,13 @@ async function scenario(browser,name,viewport){
     const measured=await page.evaluate(()=>({
       viewport:document.documentElement.clientWidth,
       pageWidth:document.documentElement.scrollWidth,
-      screenWidth:document.querySelector('#screen').clientWidth
+      screenWidth:document.querySelector('#screen').clientWidth,
+      viewportHeight:document.documentElement.clientHeight,
+      pageHeight:document.documentElement.scrollHeight
     }));
     await page.screenshot({path:path.join(out,name+'-'+screen+'.png'),fullPage:true});
     assert.ok(measured.pageWidth<=measured.viewport+2, name+' '+screen+' horizontal overflow: '+JSON.stringify(measured));
+    if(name==='desktop'&&['projector','projector-practice'].includes(screen))assert.ok(measured.pageHeight<=measured.viewportHeight+2, 'Desktop presentation requires scrolling: '+JSON.stringify(measured));
     report.push({device:name,screen,...measured,status:'pass'});
   };
   try{
