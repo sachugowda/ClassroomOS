@@ -147,6 +147,19 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.locator('#package-0-slides').fill('Public slide outline for ADT');
     await page.locator('#package-0-teachingNotes').fill('FACULTY_PRIVATE_GUIDE');
     await check('faculty-package');
+    if(teacher){
+      await page.locator('#assistant-panel > summary').click();
+      assert.equal(await page.locator('#assistant-url').inputValue(),base+'/mcp');
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Share lesson brief'}).click();
+      await page.locator('#assistant-status').filter({hasText:'Brief ready'}).waitFor();
+      await check('assistant-brief');
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Stop sharing'}).click();
+      await page.locator('#assistant-status').filter({hasText:'Sharing stopped'}).waitFor();
+      assert.equal(await page.locator('#package-0-teachingNotes').inputValue(),'FACULTY_PRIVATE_GUIDE');
+      await page.locator('#assistant-panel > summary').click();
+    }else assert.equal(await page.locator('#assistant-panel').count(),0);
     await page.getByRole('button',{name:'Review draft slides'}).click();
     const review=page.getByRole('dialog',{name:'Draft slide review'});
     await review.getByText('Public slide outline for ADT').waitFor();

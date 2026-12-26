@@ -37,3 +37,6 @@ text{font:600 20px system-ui;text-anchor:middle;fill:#50536a}
 figure strong{display:block;font-size:24px;letter-spacing:-.04em;margin-bottom:6px}
 footer{color:var(--muted);text-align:center;font-size:13px;padding:16px 20px 24px}
 @media(max-width:800px){main{display:block;padding:clamp(30px,8vh,80px) 0;width:min(370px,88%)}figure{display:none}header{padding:14px 5%}.mode{font-size:12px}.brand{font-size:16px;gap:7px}}
+#permission p,#cancel{display:block;margin-top:18px}
+#lesson-label{color:#22223b;font-weight:600}
+#cancel{font-size:14px;color:#514acb}
