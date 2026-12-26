@@ -7,7 +7,7 @@ try{
  if(!name)throw Error('Unknown assistant. Return to Session Studio.');
  const link=await linkRequest();
  if(!link.active||link.connected)throw Error('Share a new brief in Session Studio before connecting.');
- tell('Connect '+name+' until '+new Date(link.expires).toLocaleTimeString()+'?');
+ tell('Connect '+name+' until '+new Date(link.expires).toLocaleTimeString()+'? This grants access only. Return to Session Studio to check for a draft before signing out.');
  $('lesson-label').textContent=description(link.settings);
  $('permission').hidden=false;
  $('allow').addEventListener('click',async()=>{
