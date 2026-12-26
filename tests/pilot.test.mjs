@@ -27,7 +27,7 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  const dir=await mkdtemp(join(tmpdir(),'classroomos-')),file=join(dir,'test.sqlite');
  let child,origin;
  async function start(){
-  child=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{env:{...process.env,PORT:'0',CLASSROOM_DB:file}});
+  child=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{env:{...process.env,PORT:'0',CLASSROOM_DB:file,CLASSROOM_OPENAI_KEY:''}});
   const [line]=await once(child.stdout,'data');
   origin='http://127.0.0.1:'+String(line).trim().split(':').at(-1);
  }
@@ -55,6 +55,9 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  const student=await login(a),wrong=await login(b),peer=await login(c);
  await call('/api/roster',{cookie:student,status:403});
  await call('/api/roster',{cookie:student,body:{name:'fake',section:'A'},status:403});
+ await call('/api/faculty/draft',{body:{},status:401});
+ await call('/api/faculty/draft',{cookie:student,body:{},status:403});
+ await call('/api/faculty/draft',{cookie:faculty,body:{},status:503});
  const endpoint='/api/workspace';
  await call(endpoint,{cookie:student,status:403});
  await call(endpoint,{cookie:student,body:{},status:403});

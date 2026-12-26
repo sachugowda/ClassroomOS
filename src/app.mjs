@@ -1,3 +1,4 @@
+import {formats,resourceControls,generateDraft,reviewDraft,downloadSlides} from './lesson-resources.mjs';
 import {accountWorkspace} from './workspace-sync.mjs';
 import {todayPage,icon} from './workspace.mjs';
 import {launchLive} from './live-client.mjs';
@@ -73,14 +74,15 @@ function calendar(){
 }
 function packageStudio(plan,disabled){
  const pkg=plan.lessonPackage;
- return '<section class="card studio-package"><div class="studio-heading"><div><h2>Faculty teaching studio</h2><p class="muted-text">Prepare a topic-by-topic lesson: explain, explore, build and assess.</p></div><span class="badge">'+(pkg?(pkg.source==='faculty-import'?'Faculty import':'Local template'):'Not prepared')+'</span></div>'+
- '<p class="small">The local template works without AI. For AI assistance, copy the prepared brief to your own authorized ChatGPT or Claude account, then import the JSON response. No direct account connection or API calls.</p>'+
- '<div class="actions"><button type="button" class="primary" data-action="build-package"'+disabled+'>Build lesson package</button>'+(pkg?'<button type="button" class="secondary" data-action="remove-package"'+disabled+'>Remove package</button>':'')+'</div>'+
- '<details class="studio-details"><summary>Use your own AI assistant</summary><p class="small">Only course scope, teaching preferences, language and duration are included in the brief. Review it before copying; do not include confidential data. Import replaces the current package and proposes new timing.</p><button type="button" class="secondary" data-action="export-brief"'+disabled+'>Prepare AI brief</button><label for="ai-brief">Copyable brief</label><textarea id="ai-brief" readonly placeholder="Prepare a brief to see it here."></textarea><label for="ai-response">Paste JSON response</label><textarea id="ai-response" maxlength="300000" placeholder="Paste the JSON object here"'+disabled+'></textarea><button type="button" class="secondary" data-action="import-package"'+disabled+'>Import lesson package</button></details>'+
+ const enabled=document.body?.dataset?.ai==='enabled'&&activeCourse===DSA_ID;
+ return '<section class="card studio-package"><div class="studio-heading"><div><h2>Faculty teaching studio</h2><p class="muted-text">Prepare a topic-by-topic lesson: explain, explore, build and assess.</p></div><span class="badge">'+(pkg?(pkg.source==='faculty-import'?'Faculty import':pkg.source==='openai-draft'?'OpenAI draft':'Local template'):'Not prepared')+'</span></div>'+
+ resourceControls(plan.resourceFormat??'mixed',enabled,disabled,activeCourse===DSA_ID)+
+ '<div class="actions"><button type="button" class="primary" data-action="build-package"'+disabled+'>Build lesson package</button>'+(pkg?'<button type="button" class="secondary" data-action="review-draft"'+disabled+'>Review draft slides</button><button type="button" class="secondary" data-action="remove-package"'+disabled+'>Remove package</button>':'')+'</div>'+
+ '<details class="studio-details"><summary>Use your own AI assistant</summary><p class="small">Only course scope, teaching preferences, classroom setup, language and duration are included in the brief. Review it before copying; do not include confidential data. Import replaces the current package and proposes new timing.</p><button type="button" class="secondary" data-action="export-brief"'+disabled+'>Prepare AI brief</button><label for="ai-brief">Copyable brief</label><textarea id="ai-brief" readonly placeholder="Prepare a brief to see it here."></textarea><label for="ai-response">Paste JSON response</label><textarea id="ai-response" maxlength="300000" placeholder="Paste the JSON object here"'+disabled+'></textarea><button type="button" class="secondary" data-action="import-package"'+disabled+'>Import lesson package</button></details>'+
  (pkg?'<p class="small">Review every field before approval. Faculty-only notes and expected evidence are excluded from Student preview. '+(remote?'They stay in the faculty workspace.':'They are stored locally in this browser.')+'</p>'+pkg.items.map((item,i)=>'<details class="studio-details topic-package" '+(i===0?'open':'')+'><summary>'+esc(topicName(item.topicId))+'</summary><div class="package-fields">'+ARTIFACT_FIELDS.map(f=>'<label for="package-'+i+'-'+f+'">'+esc(FIELD_LABELS[f])+(PRIVATE_FIELDS.includes(f)?' <span class="private-label">Faculty only</span>':'')+'</label><textarea id="package-'+i+'-'+f+'" maxlength="4000" rows="3" required'+disabled+'>'+esc(item[f])+'</textarea>').join('')+'</div></details>').join(''):'<p class="small">Select your topics above, then build a draft. Nothing is shared until you approve the session.</p>')+'</section>';
 }
 function readSessionPlan(fd){
- const plan={...draft,topicIds:fd.getAll('topic'),materials:$('materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),objectives:$('objectives').value.trim(),problem:$('problem').value.trim(),coding:$('coding').value.trim(),activity:$('activity').value.trim(),assessment:$('assessment').value.trim(),activityIds:fd.getAll('activity-tool'),rules:{hints:fd.has('hints'),solutions:fd.has('solutions'),externalResearch:fd.has('externalResearch')},phases:draft.phases.map((p,i)=>({...p,minutes:Number(fd.getAll('phase')[i])}))};
+ const plan={...draft,resourceFormat:$('resource-format')?.value??'mixed',topicIds:fd.getAll('topic'),materials:$('materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),objectives:$('objectives').value.trim(),problem:$('problem').value.trim(),coding:$('coding').value.trim(),activity:$('activity').value.trim(),assessment:$('assessment').value.trim(),activityIds:fd.getAll('activity-tool'),rules:{hints:fd.has('hints'),solutions:fd.has('solutions'),externalResearch:fd.has('externalResearch')},phases:draft.phases.map((p,i)=>({...p,minutes:Number(fd.getAll('phase')[i])}))};
  if(draft.lessonPackage)plan.lessonPackage={...draft.lessonPackage,items:draft.lessonPackage.items.map((item,i)=>({topicId:item.topicId,...Object.fromEntries(ARTIFACT_FIELDS.map(f=>[f,$('package-'+i+'-'+f).value]))}))};
  return plan;
 }
@@ -112,7 +114,7 @@ function session(){
    }
  }
  const disabled=draft.state==='completed'?' disabled':'';
- return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Drafts use local planning rules and editable lesson templates, not a connected AI. Review scope and effort before approval.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
+ return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
  reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
  (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
@@ -210,6 +212,8 @@ $('screen').addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  try{
  const action=b.dataset.action;
+ if(action==='download-slides'){downloadSlides(contractFor(date),topics());return;}
+ if(action==='review-draft'){reviewDraft(readSessionPlan(new FormData($('session-form'))),topics());return;}
  if(action==='reuse'){
    const source=reusableLessons()[Number($('reuse-source').value)];
    if(!source||!confirm('Replace the current unsaved edits with this lesson? The source stays unchanged.'))return;
@@ -272,19 +276,21 @@ $('screen').addEventListener('click',async e=>{
    $('dates').value=[...new Set([...$('dates').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...generated])].sort().join('\n');
    msg('Generated '+generated.length+' teaching dates. Review the date list and save.');
  }
- if(['build-package','import-package','remove-package','export-brief'].includes(action)){
+ if(['ai-draft','build-package','import-package','remove-package','export-brief'].includes(action)){
    if(!draft||draft.state==='completed')throw new Error('This session is not editable.');
    const plan=readSessionPlan(new FormData($('session-form')));
    if(action==='export-brief'){
-     $('ai-brief').value=exportBrief(plan.topicIds,topics(),profile(),course(),plan.language,data().duration);
+     $('ai-brief').value=exportBrief(plan.topicIds,topics(),profile(),course(),plan.language,data().duration,formats[plan.resourceFormat]);
      msg('Brief prepared locally. Review it, then copy it to your chosen AI assistant.');return;
    }
    if(action==='remove-package'){
      if(!globalThis.confirm('Remove this lesson package? Existing session summary and timing will be retained.'))return;
      delete plan.lessonPackage;draft=plan;render();msg('Package removed from this working draft. Save or approve to persist.');return;
    }
-   if(plan.lessonPackage&&!globalThis.confirm('Replace this lesson package and its proposed timing? Unsaved package edits will be replaced.'))return;
-   const pkg=action==='build-package'?buildPackage(plan.topicIds,topics(),profile()):importPackage($('ai-response').value,plan.topicIds,topics());
+   if(action!=='ai-draft'&&plan.lessonPackage&&!globalThis.confirm('Replace this lesson package and its proposed timing? Unsaved package edits will be replaced.'))return;
+   const pkg=action==='ai-draft'?await generateDraft(plan,topics(),profile(),data().duration):
+    action==='build-package'?buildPackage(plan.topicIds,topics(),profile(),plan.resourceFormat):importPackage($('ai-response').value,plan.topicIds,topics());
+   if(!pkg)return;
    const phases=lessonAgenda(plan.topicIds,topics(),data().duration);
    draft={...plan,lessonPackage:pkg,phases};
    render();msg('Lesson package prepared. Review artifacts and proposed timing, then save or approve.');return;

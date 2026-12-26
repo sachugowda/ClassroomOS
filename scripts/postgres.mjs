@@ -37,6 +37,8 @@ export async function postgres(options){
     ?query('INSERT INTO classroom_private.workspaces VALUES($1,1,$2) ON CONFLICT DO NOTHING RETURNING revision',[owner,document])
     :query('UPDATE classroom_private.workspaces SET document=$2,revision=revision+1 WHERE owner=$1 AND revision=$3 RETURNING revision',[owner,document,revision]))).rows[0]);
  return {...auth,...workspaces,
+  reserveAI:async(name,limit)=>Boolean((await query(`INSERT INTO classroom_private.ai_quota AS q VALUES($1,1)
+   ON CONFLICT(owner) DO UPDATE SET used=q.used+1 WHERE q.used<$2 RETURNING used`,[name,limit])).rowCount),
   identify:async id=>id?(await query('SELECT u.name,u.role,u.section FROM classroom_private.sessions s JOIN classroom_private.users u USING(name) WHERE s.id=$1 AND s.expires>$2',[digest(id),Date.now()])).rows[0]:undefined,
   logout:id=>query('DELETE FROM classroom_private.sessions WHERE id=$1',[digest(id)]),
   roster:async()=>(await query("SELECT name,section FROM classroom_private.users WHERE role='student' ORDER BY section,name")).rows,

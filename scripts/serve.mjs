@@ -40,7 +40,7 @@ const server=createServer(async(req,res)=>{
         .replace('</body>','<script type="module" src="/src/account.mjs"></script></body>')
         .replace('No real student accounts or AI.','Local DSA pilot · synthetic accounts only.')
         .replace('Planning stays in this browser.','Saved plans follow your faculty account.')
-        .replace('<body class="workspace">','<body class="workspace" data-sync="account">')
+        .replace('<body class="workspace">','<body class="workspace" data-sync="account" data-ai="'+(req.aiEnabled?'enabled':'off')+'">')
         .replace('This room lasts until server restart or expiry; no AI tutor or real student account is connected.','Room access expires on restart or after four hours. The latest report per step stays in the local database.');
     }
     if(cloud&&extname(path)==='.html')body=body.toString().replaceAll('Live demo rooms are temporary on this computer.','Live rooms expire on server restart or after four hours.').replaceAll('Local pilot','Synthetic pilot').replaceAll('Local DSA pilot','Hosted DSA pilot').replaceAll('local database','pilot database');

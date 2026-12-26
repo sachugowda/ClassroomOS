@@ -1,6 +1,6 @@
 import {validDate,normalizeDates} from './planner.mjs';
 import {topics} from './curriculum.mjs';
-import {publicPackage} from './faculty-studio.mjs';
+import {publicPackage,duplicatedGuide} from './faculty-studio.mjs';
 import {validateActivityIds} from './activities.mjs';
 
 // All calendar calculations are date-only (UTC), independent of timezone/DST.
@@ -78,7 +78,7 @@ export function learnerContract(section, date,scope=topics,context={}){
   const plan=section.plans[date];
   if(plan?.state!=='approved'||section.cancelled.includes(date)) return null;
   let lessonItems=[];
-  if(plan.lessonPackage){try{lessonItems=publicPackage(plan.lessonPackage,plan.topicIds,scope);}catch{return null;}}
+  if(plan.lessonPackage){try{if(duplicatedGuide(plan.lessonPackage,plan.materials))return null;lessonItems=publicPackage(plan.lessonPackage,plan.topicIds,scope);}catch{return null;}}
   let activityIds=[];
   try{activityIds=validateActivityIds(plan.activityIds??[],plan.topicIds);}catch{return null;}
   return {
