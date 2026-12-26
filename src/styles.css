@@ -84,3 +84,5 @@ button[data-live=end]{color:#ad3830}.host-grid{display:grid;grid-template-column
 .resource-review section{border-left:3px solid #6558da;background:#f7f7fb;margin:14px 0;padding:16px}
 .resource-review h3{margin:6px 0;font-size:17px}
 .resource-review p{line-height:1.6}
+
+.concept-diagram{display:flex;flex-wrap:wrap;gap:1em;margin:1em 0;width:100%}.concept-diagram>div{flex:1 1 9em;border:1px solid #dad7fa;background:#f2f1ff;padding:1em;border-radius:12px;text-align:center;color:#1d2136}.concept-diagram strong{color:#5145cd}

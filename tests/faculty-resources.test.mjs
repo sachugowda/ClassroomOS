@@ -77,3 +77,33 @@ test('external assistant: copied answer prevents approval, reviewable draft stay
  p.lessonPackage.items[1].slides='<script>alert(1)</script>';
  const {file}=publish(p);assert.match(file,/&lt;script&gt;/);assert.doesNotMatch(file,/<script>|PRIVATE ANSWER/);
 });
+
+test('ADT and Stacks diagrams follow approved notes and disappear individually when rewritten',()=>{
+ const plan=prepare(['adt','stacks'],'python',['adt-stack']);
+ const {slides,file,stages}=publish(plan);
+ assert.deepEqual(slides.filter(s=>s.cards).map(s=>s.topicId),['adt','stacks']);
+ assert.match(file,/Array or linked nodes/);
+ assert.match(file,/Type M/);
+ assert.notEqual(stages[1].content[1][1],stages[3].content[1][1]);
+ assert.match(stages[3].content[1][1],/H, I, Undo, P/);
+ plan.lessonPackage.items[0].slides='Explain the Map interface.';
+ const edited=publish(plan);
+ assert.deepEqual(edited.slides.filter(s=>s.cards).map(s=>s.topicId),['stacks']);
+ assert.doesNotMatch(edited.file,/Array or linked nodes/);
+});
+
+test('PowerPoint requires a public package and emits editable diagram labels without the private guide',async()=>{
+ const {makeDeck}=await import('../src/powerpoint.mjs');
+ const labels=[];
+ class Slides{
+  ShapeType={};
+  addSlide(){return {addText:t=>labels.push(t),addShape(){}};}
+ }
+ assert.throws(()=>makeDeck(Slides,null,topics),/Approve/);
+ const {c}=publish(prepare(['adt','stacks'],'python'));
+ c.lessonItems[0].expectedEvidence='Never export this';
+ makeDeck(Slides,c,topics);
+ assert.ok(labels.includes('Stack contract')&&labels.includes('[ M, N ]'));
+ assert.ok(!labels.join('').includes('Never export this'));
+ assert.ok(labels.some(t=>t.includes('    if letters:')));
+});

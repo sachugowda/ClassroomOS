@@ -28,6 +28,12 @@ Keep disabled for free rehearsals. Before enabling on PostgreSQL, apply [the quo
 
 Faculty must confirm each request. The server sends predefined topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
 
+## Editable PowerPoint and visual walkthroughs · 4C
+
+Run `npm ci` before starting the server. After approval choose **Download PowerPoint** in Session Studio. The browser uses the locally served PptxGenJS 4.0.1 bundle with JSZip under their MIT licenses. No slide content is sent to a conversion service. Only the last approved public lesson is exported. Long decks over 200 slides require shortening or HTML export. Check line wrapping and fonts before presenting. Guided demos are labels in both downloads.
+
+Hands-on ADT and Stacks templates add a visual walkthrough to draft review, the projector and both downloads. Editing a topic’s built-in concept notes removes that diagram. ADT pairs trace a stack contract and Stacks pairs simulate an editor with Undo. The local 90-client rehearsal exercises both practice rounds and independent checks with synthetic self-reports. It does not assess correctness.
+
 ## PostgreSQL and hosted rehearsal
 See [cloud pilot setup](docs/CLOUD-PILOT.md) for the opt-in Railway and Supabase configuration. Run `npm run cohort -- 52157` for a local 90-client rehearsal. Use synthetic accounts only.
 
@@ -67,7 +73,7 @@ Open http://localhost:3000 on the development computer. Node.js 22.13+ is requir
 6. Return to Session Studio and record actual coverage. Verify the pending syllabus changes.
 7. Switch sections to see independent state.
 
-This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. The anonymous demo needs no account or external provider. PDF/calendar-file extraction, automated model-powered preparation, provider configuration, full slide files and broader interactive simulations and isolated general-purpose execution remain pending. The manual AI import is untrusted text reviewed by faculty; no data is transmitted automatically. Faculty-only fields are excluded from the student view but the browser storage is not a security boundary. The new loopback-only server supports temporary multi-client demonstration rooms, not real classroom deployment. Room creation is unauthenticated; random role tokens restrict room actions, not institutional identity. No LAN access, durable persistence, enrollment, AI tutor, secure assessment platform or general-purpose code runner. Room expiry (4 hours) or server restart clears all temporary reports; learners may rejoin with a new anonymous label after leaving. The limited teaching interpreter is deliberately not a Python/C/C++ runtime. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
+This prototype uses browser-local storage and deterministic rules. Lesson templates are not AI-generated. The learner contract is an internal, versioned boundary for a future LearnHarness adapter, not a working integration. The anonymous demo needs no account or external provider. PDF/calendar-file extraction, automated model-powered preparation, provider configuration, broader interactive simulations and isolated general-purpose execution remain pending. The manual AI import is untrusted text reviewed by faculty; no data is transmitted automatically. Faculty-only fields are excluded from the student view but the browser storage is not a security boundary. The new loopback-only server supports temporary multi-client demonstration rooms, not real classroom deployment. Room creation is unauthenticated; random role tokens restrict room actions, not institutional identity. No LAN access, durable persistence, enrollment, AI tutor, secure assessment platform or general-purpose code runner. Room expiry (4 hours) or server restart clears all temporary reports; learners may rejoin with a new anonymous label after leaving. The limited teaching interpreter is deliberately not a Python/C/C++ runtime. Do not enter real student identifiers, private course files, secrets, or research data. The repository is public; keep private material outside it.
 
 ## Architecture and roadmap
 
@@ -83,7 +89,7 @@ Third-party projects are candidates, not bundled dependencies. Review applicable
 
 ### Browser QA (optional development tooling)
 
-The app itself remains dependency-free. For desktop (1440×900) and mobile (390×844) browser smoke tests, install Playwright only in your development environment:
+Install runtime dependencies with `npm ci`. For desktop (1440×900) and mobile (390×844) browser smoke tests, install Playwright only in your development environment:
 
 ```sh
 npm install --no-save --package-lock=false playwright@1.62.1

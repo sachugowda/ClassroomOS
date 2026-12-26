@@ -6,6 +6,8 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {topics} from '../src/curriculum.mjs';
+import {buildPackage,publicPackage} from '../src/faculty-studio.mjs';
 import {accounts} from './accounts.mjs';
 import {startActivity,activityPrompt,predict,advanceActivity} from '../src/activities.mjs';
 
@@ -17,10 +19,11 @@ const students=Array.from({length:90},(_,id)=>({
   name:'learner_'+id, rejoin:pick(4)===0,
   status:['working','help','finished','finished','finished'][pick(5)]
 }));
+const topicIds=['adt','stacks'];
+const lesson=buildPackage(topicIds,topics,{domain:'programming',pedagogy:'hands-on',autonomy:'guided'},'python');
 const contract={schemaVersion:2,courseId:'cse-2004',sectionId:'A',date:'2027-01-04',
-  materials:[],topicIds:['adt'],activityIds:['adt-stack'],
-  lessonItems:[{topicId:'adt',title:'Stack ADT',objective:'Explain LIFO',slides:'Stack operations',
-    example:'push(A)',activity:'Predict each step',assignment:'Trace the stack',exitTicket:'Explain peek'}]};
+  materials:[],topicIds,activityIds:['adt-stack'],
+  lessonItems:publicPackage(lesson,topicIds,topics).map(item=>({...item,title:topics.find(t=>t.id===item.topicId).title}))};
 
 async function rehearse(origin,teacher){
   async function call(path,actor,body,status=200){
@@ -96,18 +99,39 @@ async function rehearse(origin,teacher){
   const counts=Object.fromEntries(['help','working','finished'].map(status=>
     [status,students.filter(s=>s.status===status).length]));
   assert.equal(faculty.reports[practice.index].finished,counts.finished);
-  const exit=await control('advance',practice.revision);
+  const second=await control('advance',practice.revision);
   await report(students[0],'finished',409);
-  await Promise.all(students.map(async s=>{
-    const view=await state(s);
-    assert.equal(view.current.kind,'independent');
-    assert.deepEqual(view.current.tools,[]);
-    assert.equal(view.progress,'not-reported');
-  }));
-  await control('end',exit.revision);
+  let stage=second;
+  for(const [kind,topic] of [['explain',1],['practice',1],['independent',0],['independent',1]]){
+    assert.equal(stage.current.kind,kind);
+    const current=stage;
+    await Promise.all(students.map(async s=>{
+      const view=await state(s);
+      assert.equal(view.current.title,contract.lessonItems[topic].title);
+      assert.equal(view.current.kind,kind);
+      assert.deepEqual(view.current.tools,[]);
+      assert.equal(view.progress,'not-reported');
+      const content=JSON.stringify(view.current);
+      for(const [i,item] of lesson.items.entries()){
+        assert.ok(!content.includes(item.expectedEvidence));
+        assert.equal(content.includes(item.exitTicket),kind==='independent'&&topic===i);
+      }
+      if(kind!=='explain')await call('live/progress',s,{index:current.index,revision:current.revision,
+        status:kind==='practice'&&s.name==='learner_0'?'help':'finished'});
+    }));
+    const summary=await state(host);
+    assert.equal(summary.reports[practice.index].finished,counts.finished);
+    if(kind==='practice'){
+      assert.equal(summary.reports[current.index].finished,89);
+      assert.equal(summary.students.find(s=>s.label==='learner_0').status,'help');
+    }
+    if(kind==='independent')assert.equal(summary.reports[current.index].finished,90);
+    if(current.index<5)stage=await control('advance',current.revision);
+  }
+  await control('end',stage.revision);
   await Promise.all(students.map(async s=>assert.equal((await state(s)).status,'ended')));
   console.log({seed,students:students.length,throttled,rejoins:students.filter(s=>s.rejoin).length,
-    selfReports:counts,wrongSectionDenied:true,staleReportRejected:true});
+    firstPractice:counts,secondPractice:{help:1,finished:89},exitChecks:2,wrongSectionDenied:true,staleReportRejected:true});
 }
 
 const dir=await mkdtemp(join(tmpdir(),'classroomos-cohort-'));
