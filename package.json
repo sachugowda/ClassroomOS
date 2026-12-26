@@ -3,6 +3,20 @@
   "version": "0.8.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22.13.0"},
-  "scripts": {"build:css":"npx --yes tailwindcss@3.4.17 -i workspace.css -o src/utilities.css --minify", "bootstrap":"node scripts/bootstrap.mjs", "pilot":"node scripts/serve.mjs --pilot", "start": "node scripts/serve.mjs", "test": "node --test tests/*.test.mjs"}
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build:css": "npx --yes tailwindcss@3.4.17 -i workspace.css -o src/utilities.css --minify",
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "pilot": "node scripts/serve.mjs --pilot",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "cloud": "node scripts/serve.mjs --cloud",
+    "cohort": "node scripts/cohort.mjs",
+    "bootstrap:pg": "node scripts/bootstrap.mjs --postgres"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
 }

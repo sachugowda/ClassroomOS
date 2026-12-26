@@ -146,6 +146,6 @@ $('live-screen').addEventListener('click',async e=>{
  busy=true;generation++;b.disabled=true;try{
   const next=await request(faculty?'control':'progress',{token:key,body:faculty?{action,revision:state.revision}:{status:action,revision:state.revision,index:state.index}});
   accept(next);notice(faculty?'':'Report sent to faculty.');
- }catch(err){notice(err.message,true);if(err.status!==409)online=false;render();}finally{busy=false;poll();}
+ }catch(err){notice(err.message,true);if(err.status!==409)online=false;render();}finally{busy=false;if(b.isConnected&&online)b.disabled=false;poll();}
 });
 connectForm();poll();setInterval(poll,1500);

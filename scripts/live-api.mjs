@@ -22,7 +22,7 @@ export async function liveApi(req,res,path){
   if(req.actor)rooms.authorize(key,req.actor);
   if(path==='/api/live/control')return json(res,200,rooms.control(key,b.action,b.revision));
   if(path==='/api/live/progress'){
-   const result=rooms.progress(key,b.status,b.revision,b.index,req.pilot?.record);
+   const result=await rooms.progress(key,b.status,b.revision,b.index,req.pilot?.record);
    return json(res,200,result);
   }
  }catch(err){if(!res.headersSent)json(res,err.status??400,{error:err.status?err.message:'Invalid classroom request.'});}
