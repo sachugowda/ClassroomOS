@@ -63,12 +63,12 @@ async function mount(t,persistence){
   html:()=>nodes.screen.innerHTML,
   notice:()=>nodes.notice.innerHTML,
   navigate(view){nodes.nav.handlers.click({target:{closest:()=>({dataset:{view}})}});},
-  action(action,more={}){nodes.screen.handlers.click({target:{closest:()=>({dataset:{action,...more}})}});},
+  action(action,more={}){return nodes.screen.handlers.click({target:{closest:()=>({dataset:{action,...more}})}});},
   selectDate(value){nodes.screen.handlers.change({target:{id:'session-date',value}});},
   switchCourse(value){return nodes.screen.handlers.change({target:{id:'course-select',value}});},
   submit(id,values={},fields=[],intent){
    for(const [name,value] of Object.entries(values))nodes[name]=typeof value==='boolean'?{checked:value}:{value:String(value)};
-   nodes.screen.handlers.submit({target:{id,fields},submitter:{value:intent},preventDefault(){}});
+   return nodes.screen.handlers.submit({target:{id,fields},submitter:{value:intent},preventDefault(){}});
   }
  };
 }
@@ -90,7 +90,7 @@ test('faculty edits persist after draft save, navigation, reload and explicit ap
  const persistence=storage(stateOf(section));
  const app=await mount(t,persistence);
  app.navigate('session');
- app.submit('session-form',custom,fields(suggest(section,d)),'draft');
+ await app.submit('session-form',custom,fields(suggest(section,d)),'draft');
  assert.equal(persistence.state().A.plans[d].state,'draft');
  for(const key of Object.keys(custom).filter(k=>k!=='materials'))assert.equal(persistence.state().A.plans[d][key],custom[key]);
  assertCustomVisible(app.html());
@@ -101,7 +101,7 @@ test('faculty edits persist after draft save, navigation, reload and explicit ap
  await app.reload();
  app.navigate('session');
  assertCustomVisible(app.html());
- app.submit('session-form',custom,fields(suggest(section,d)),'approve');
+ await app.submit('session-form',custom,fields(suggest(section,d)),'approve');
  assert.equal(persistence.state().A.plans[d].state,'approved');
  app.navigate('student');
  assertCustomVisible(app.html());
@@ -111,7 +111,7 @@ test('localStorage write failure is not replaced by a successful-save notice',as
  const app=await mount(t,persistence);
  persistence.fail=true;
  app.navigate('schedule');
- app.submit('calendar-form',{dates:d,duration:60,language:'Python','section-materials':''});
+ await app.submit('calendar-form',{dates:d,duration:60,language:'Python','section-materials':''});
  assert.deepEqual(persistence.state().A.dates,[]);
  assert.match(app.notice(),/notice error/);
  assert.match(app.notice(),/storage|sav(e|ing)|persist/i);
@@ -140,12 +140,12 @@ test('discarding a cancelled draft preserves its calendar date and permits later
  const app=await mount(t,persistence);
  app.navigate('schedule');
  assert.match(app.html(),/Discard saved draft/);
- app.action('discard-draft',{date:d});
+ await app.action('discard-draft',{date:d});
  assert.equal(persistence.state().A.plans[d],undefined);
  assert.deepEqual(persistence.state().A.dates,[d]);
  assert.deepEqual(persistence.state().A.cancelled,[d]);
  assert.doesNotMatch(app.html(),/Discard saved draft/);
- app.submit('calendar-form',{dates:'',duration:45,language:'Python','section-materials':''});
+ await app.submit('calendar-form',{dates:'',duration:45,language:'Python','section-materials':''});
  assert.deepEqual(persistence.state().A.dates,[]);
  assert.equal(persistence.state().A.duration,45);
 });
@@ -158,17 +158,17 @@ test('queue activity appears only for an approved lesson covering queues',async 
  app.navigate('student');
  assert.doesNotMatch(app.html(),/Try a quick DSA activity/);
  app.navigate('session');
- app.submit('session-form',custom,fields({...plan,topicIds:['adt']}),'approve');
+ await app.submit('session-form',custom,fields({...plan,topicIds:['adt']}),'approve');
  app.navigate('student');
  assert.doesNotMatch(app.html(),/Try a quick DSA activity/);
  app.navigate('session');
- app.submit('session-form',custom,fields(plan),'approve');
+ await app.submit('session-form',custom,fields(plan),'approve');
  app.navigate('student');
  assert.match(app.html(),/Try a quick DSA activity/);
- app.action('answer',{answer:'1'});
+ await app.action('answer',{answer:'1'});
  assert.match(app.html(),/Correct! A queue serves/);
  app.navigate('schedule');
- app.action('cancel',{date:d});
+ await app.action('cancel',{date:d});
  app.navigate('student');
  assert.doesNotMatch(app.html(),/Try a quick DSA activity/);
 });
@@ -177,11 +177,11 @@ test('course onboarding, pedagogy choice, custom syllabus and DSA data survive r
  const date=offsetDate(7),original=setDates(makeSection(),[date]),persistence=storage(stateOf(original));
  const app=await mount(t,persistence);app.navigate('setup');
  assert.match(app.html(),/Teaching profile/);
- app.submit('new-course-form',{'course-code':'PHY-101','course-title':'Physics','course-source':'','course-syllabus':'Motion | Velocity | 30','syllabus-verified':true,'new-domain':'general','new-pedagogy':'inquiry','new-autonomy':'guided','new-notes':'Use short experiments'});
+ await app.submit('new-course-form',{'course-code':'PHY-101','course-title':'Physics','course-source':'','course-syllabus':'Motion | Velocity | 30','syllabus-verified':true,'new-domain':'general','new-pedagogy':'inquiry','new-autonomy':'guided','new-notes':'Use short experiments'});
  assert.match(app.notice(),/Course created/);
  assert.deepEqual(persistence.state().A.dates,[date]);
  assert.deepEqual(persistence.state().customCourses['phy-101'].sections.A.dates,[]);
- app.navigate('schedule');app.submit('calendar-form',{dates:date,duration:60,language:'Not applicable','section-materials':''});
+ app.navigate('schedule');await app.submit('calendar-form',{dates:date,duration:60,language:'Not applicable','section-materials':''});
  app.navigate('session');assert.match(app.html(),/Velocity/);assert.match(app.html(),/hypothesis/);assert.doesNotMatch(app.html(),/Abstract data types/);
  await app.reload();app.navigate('syllabus');assert.match(app.html(),/Velocity/);
  app.navigate('setup');await app.switchCourse('cse-2004');app.navigate('syllabus');

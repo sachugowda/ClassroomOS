@@ -1,10 +1,10 @@
 import {createLiveRooms} from './live-room.mjs';
 const rooms=createLiveRooms();
 export function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body));}
-export async function body(req){
+export async function body(req,limit=256*1024){
  if(req.headers['content-type']?.split(';')[0]!=='application/json')throw Object.assign(new Error('Use JSON.'),{status:415});
  let size=0;const chunks=[];
- for await(const chunk of req){size+=chunk.length;if(size>256*1024)throw Object.assign(new Error('Request too large.'),{status:413});chunks.push(chunk);}
+ for await(const chunk of req){size+=chunk.length;if(size>limit)throw Object.assign(new Error('Request too large.'),{status:413});chunks.push(chunk);}
  try{const b=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(new Error('Invalid JSON.'),{status:400});}
 }
 export async function liveApi(req,res,path){

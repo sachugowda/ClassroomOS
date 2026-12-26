@@ -1,4 +1,4 @@
-import {ACTIVITY_CATALOG} from './activities.mjs';
+import {activityTopic} from './activities.mjs';
 // Project only approved public learner-contract fields; never pass faculty-only package fields here.
 function chunks(text,max=340){
  const lines=String(text??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),out=[];
@@ -26,7 +26,7 @@ export function presentationSlides(contract,scope){
   add(item,'Worked example',item.example);
   add(item,'Class activity',item.activity);
   for(const tool of contract.activityIds??[]){
-   if(ACTIVITY_CATALOG.some(a=>a.id===tool&&a.topicId===item.topicId))slides.push({kind:'activity',topicId:item.topicId,title:title(item.topicId),label:'Guided practice demo',activityId:tool});
+   if(activityTopic(tool,contract.topicIds)===item.topicId)slides.push({kind:'activity',topicId:item.topicId,title:title(item.topicId),label:'Guided practice demo',activityId:tool});
   }
   add(item,'Practice assignment',item.assignment);
  }

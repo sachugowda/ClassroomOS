@@ -6,8 +6,14 @@ export const ACTIVITY_CATALOG=[
  {id:ARRAY_CODE_ID,topicId:'arrays',title:'Array coding lab: debug a sum',objective:'Trace an accumulator, debug a loop, and test edge cases.'},
  {id:COMPLEXITY_ID,topicId:'analysis',title:'Complexity lab: what happens when input doubles?',objective:'Compare exact model operation counts before discussing asymptotic growth.'}
 ];
+export function activityTopic(id,topicIds){
+ const topic=ACTIVITY_CATALOG.find(a=>a.id===id)?.topicId;
+ if(topic&&topicIds.includes(topic))return topic;
+ if(id==='adt-stack'&&topicIds.includes('stacks'))return 'stacks';
+ return null;
+}
 export function validateActivityIds(ids,topicIds){
- if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!ACTIVITY_CATALOG.some(a=>a.id===id&&topicIds.includes(a.topicId))))throw new Error('Select only practice tools for the chosen syllabus topics.');
+ if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!activityTopic(id,topicIds)))throw new Error('Select only practice tools for the chosen syllabus topics.');
  return [...ids];
 }
 const arrayStart=[21,35,48,52,null];

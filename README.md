@@ -5,6 +5,13 @@ Human-controlled, agent-powered active learning for physical classrooms.
 **Mission:** reduce faculty preparation and administration, increase meaningful student activity, preserve educator authority.
 
 ## Faculty workspace
+
+With a pilot account, save a calendar or lesson in one browser and open the same account on another device. Each successful save advances the workspace version. Refresh an open tab to get changes from another device. If a save conflicts, copy unsaved edits before reloading. A workspace has a 4 MiB request limit. The anonymous demo still saves only in the current browser.
+
+**Moving existing plans:** Open the original browser first, before saving anything on the new account workspace. When the account has no saved workspace, choose **Import browser plans** to copy the local plans, including private notes. This is optional and leaves the old browser copy intact. There is no automatic merge of divergent browser copies.
+
+**Teaching another section:** Add a date on the destination section’s calendar. Open that unplanned date in Session studio, expand **Reuse a saved lesson**, select the source, and choose **Copy into draft**. Review resources, activities and timing, then save or approve. Completed coverage is never copied. For a Stacks class, build a hands-on lesson package and select the Stack ADT trace for guided practice. The built-in template uses a text editor’s Undo action.
+
 Today shows the next eligible session, saved lesson sequence, later dates and coverage for the active course and section. Open classroom uses the approved snapshot and retains the existing active-room rule. Preview slides opens the lesson deck. The live Projector button shows just the public text of the released step in a full-window dialog. Exit the dialog before advancing. Help requests and the faculty practice tools stay in the teaching console. Use a separate display for private controls.
  
 The workspace uses CSS and a checked-in subset of Tailwind utilities. Run `npm run build:css` to regenerate them after changing utility classes (requires npm registry access). The browser workflow builds the utilities before exercising the UI. No frontend framework or network dependency at runtime.
@@ -23,7 +30,7 @@ npm run pilot
 
 Run bootstrap only once per database. Save the generated teacher login privately. Open http://localhost:3100, sign in, and choose **Roster**. Create a made-up username in A, B or C and save its generated password before dismissing it. Open the same address in a **separate browser profile** for the learner. Cookies are shared between tabs. Use synthetic data only.
 
-In the faculty profile, approve a DSA lesson package in Session Studio, launch the live room and share its code. Only the matching section can join. Release practice and submit a learner report. Open Roster to review the latest report per step. Restarting the server clears rooms but keeps accounts, section assignments and reports. The roster shows the 100 most recently updated entries. This pilot supports one faculty account and one DSA section per student. Planning still uses browser storage, isolated from the original demo by port. Custom courses remain available for planning only.
+In the faculty profile, approve a DSA lesson package in Session Studio, launch the live room and share its code. Only the matching section can join. Release practice and submit a learner report. Open Roster to review the latest report per step. Restarting the server clears rooms but keeps accounts, section assignments and reports. The roster shows the 100 most recently updated entries. This pilot supports one faculty account and one DSA section per student. Planning is stored per faculty account in the pilot database. Custom courses remain available for planning only.
 
 The default database is `data/private/pilot.sqlite` (ignored by Git). To start a separate test database, use a different CLASSROOM_DB path outside public source folders for both commands. No password recovery, institutional identity, real-student deployment, campus network access, or retention automation yet. No AI calls. The faculty can see initial synthetic credentials. Do not reuse these passwords.
 

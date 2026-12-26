@@ -1,4 +1,5 @@
 import {DatabaseSync} from 'node:sqlite';
+import {workspaceStore} from './workspace.mjs';
 import {identity,digest,deny} from './identity.mjs';
 import {mkdirSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
@@ -12,6 +13,8 @@ export function accounts(path=dbPath(),now=Date.now){
    name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('faculty','student')),
    salt TEXT NOT NULL, verifier BLOB NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS single_faculty ON users(role) WHERE role='faculty';
+ CREATE TABLE IF NOT EXISTS workspaces(
+   owner TEXT PRIMARY KEY REFERENCES users(name), revision INTEGER NOT NULL, document TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS roster(
    name TEXT PRIMARY KEY REFERENCES users(name), section TEXT NOT NULL CHECK(section IN ('A','B','C')));
  CREATE TABLE IF NOT EXISTS sessions(
@@ -45,7 +48,13 @@ export function accounts(path=dbPath(),now=Date.now){
   sql(`INSERT INTO reports VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(room,step,name)
        DO UPDATE SET status=excluded.status,updated=excluded.updated`).run(room,s.date,s.section,s.index,s.current.title,s.label,s.progress,now());
  }
- return {create,login,identify,record,logout:id=>sql('DELETE FROM sessions WHERE id=?').run(digest(id)),
+ const workspaces=workspaceStore(owner=>{
+  const row=sql('SELECT revision,document FROM workspaces WHERE owner=?').get(owner);
+  return row&&{revision:row.revision,document:JSON.parse(row.document)};
+ },(owner,revision,document)=>revision===0
+  ?sql('INSERT INTO workspaces VALUES(?,1,?) ON CONFLICT DO NOTHING RETURNING revision').get(owner,document)
+  :sql('UPDATE workspaces SET document=?,revision=revision+1 WHERE owner=? AND revision=? RETURNING revision').get(document,owner,revision));
+ return {...workspaces,create,login,identify,record,logout:id=>sql('DELETE FROM sessions WHERE id=?').run(digest(id)),
   roster:()=>sql('SELECT name,section FROM roster ORDER BY section,name').all(),
   history:()=>sql('SELECT day,section,step,topic,name,status,updated FROM reports ORDER BY updated DESC LIMIT 100').all(),
   close:()=>db.close()};

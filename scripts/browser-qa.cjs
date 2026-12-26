@@ -81,7 +81,28 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.locator('#objectives').fill('Explain FIFO using a synthetic classroom queue.');
     await page.getByRole('button',{name:'Save draft'}).click();
     assert.equal(await page.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+    await page.getByText(/Draft saved/).waitFor();
     await check('faculty-draft');
+    if(teacher){
+      // A new browser profile has no localStorage or session cookies.
+      const second=await browser.newContext({viewport,timezoneId:'UTC'});
+      try{
+        const other=await second.newPage();
+        await signIn(other,'teacher',teacher.password);
+        await other.getByRole('button',{name:'Session studio',exact:true}).click();
+        assert.equal(await other.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+        await other.locator('#session-date').selectOption(generated[1]);
+        await other.getByText('Reuse a saved lesson',{exact:true}).click();
+        other.once('dialog',d=>d.accept());
+        await other.getByRole('button',{name:'Copy into draft'}).click();
+        await other.getByText(/Copied from Section A/).waitFor();
+        assert.equal(await other.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+        await page.getByRole('button',{name:'Save draft'}).click();
+        await page.getByText(/Version 3/).waitFor();
+        await other.getByRole('button',{name:'Save draft'}).click();
+        await other.getByText(/Another tab or device/).waitFor();
+      }finally{await second.close();}
+    }
     await page.getByRole('button',{name:'Student preview'}).click();
     await page.getByText(/No approved session/).waitFor();
     assert.equal(await page.getByText('Explain FIFO using a synthetic classroom queue.',{exact:true}).count(),0);
@@ -389,14 +410,17 @@ async function scenario(browser,name,viewport,teacher=null){
     if(failures.length)throw new Error(failures.map(x=>x.reason.message).join('\n'));
     const fs=require('node:fs/promises');
     dir=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'classroomos-qa-'));
-    const file=path.join(dir,'pilot.sqlite');
+
     const {accounts}=await import('./accounts.mjs');
-    const db=accounts(file);
-    const teacher=await db.create('teacher','faculty');db.close();
-    pilot=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{cwd:root,env:{...process.env,PORT:'3200',CLASSROOM_DB:file},stdio:['ignore','pipe','inherit']});
-    await require('node:events').once(pilot.stdout,'data');
     for(const [device,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
+      const file=path.join(dir,device+'.sqlite');
+      const db=accounts(file);
+      const teacher=await db.create('teacher','faculty');db.close();
+      pilot=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{cwd:root,env:{...process.env,PORT:'3200',CLASSROOM_DB:file},stdio:['ignore','pipe','inherit']});
+      await require('node:events').once(pilot.stdout,'data');
       await scenario(browser,'pilot_'+device,viewport,teacher);
+      const stopped=require('node:events').once(pilot,'exit');
+      pilot.kill();await stopped;pilot=null;
     }
     console.log('Desktop/mobile demo and pilot browser QA passed.');
   }catch(error){
