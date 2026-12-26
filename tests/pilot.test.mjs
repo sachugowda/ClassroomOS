@@ -53,6 +53,13 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  const enrol=(name,section)=>call('/api/roster',{cookie:faculty,body:{name,section,role:'faculty'},status:201});
  const a=await enrol('student_a','A'),b=await enrol('student_b','B'),c=await enrol('student_c','A');
  const student=await login(a),wrong=await login(b),peer=await login(c);
+ const landing=await call('/login');
+ assert.match(landing,/id="login-form" method="post"/);
+ assert.match(await call('/src/login.css'),/password/);
+ const sharedLink=await fetch(origin+'/live?role=faculty',{headers:{cookie:student},redirect:'manual'});
+ assert.equal(sharedLink.status,303);
+ assert.equal(sharedLink.headers.get('location'),'/live');
+ await call('/live?role=faculty',{cookie:faculty});
  await call('/api/roster',{cookie:student,status:403});
  await call('/api/roster',{cookie:student,body:{name:'fake',section:'A'},status:403});
  await call('/api/faculty/draft',{body:{},status:401});

@@ -51,7 +51,23 @@ async function scenario(browser,name,viewport,teacher=null){
   };
   try{
     if(teacher){
-      await signIn(page,'teacher',teacher.password);
+      await page.goto(base+'/');
+      await page.waitForURL(base+'/login');
+      await page.locator('#login-form').waitFor();
+      assert.equal(await page.locator('select, input[type=radio]').count(),0);
+      await page.screenshot({path:path.join(out,name+'-shared-login.png'),fullPage:true});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.locator('#name').fill('teacher');
+      await page.locator('#password').fill('invalid');
+      await page.getByRole('button',{name:'Show password'}).click();
+      assert.equal(await page.locator('#password').getAttribute('type'),'text');
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      await page.getByRole('alert').waitFor({state:'visible'});
+      assert.equal(await page.locator('#password').getAttribute('type'),'password');
+      assert.equal(await page.locator('#password:focus').count(),1);
+      await page.locator('#password').fill(teacher.password);
+      await page.locator('#password').press('Enter');
+      await page.waitForURL(base+'/');
       await page.getByRole('link',{name:'Roster'}).click();
       await page.locator('#name').fill('student_'+name);
       await page.getByRole('button',{name:'Create student login'}).click();

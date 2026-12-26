@@ -5,7 +5,7 @@ async function api(route,body){
   ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
  const data=await response.json();
  if(response.status===401&&route!=='login')location.replace('/login');
- if(!response.ok)throw Error(data.error);
+ if(!response.ok)throw Object.assign(Error(data.error),{status:response.status});
  return data;
 }
 function listen(id,event,fn){
@@ -26,9 +26,36 @@ function showError(err){
 function clearRoom(){
  sessionStorage.removeItem(HOST_KEY);sessionStorage.removeItem(STUDENT_KEY);
 }
+const reveal=$('reveal');
+function maskPassword(){
+ if(!reveal)return;
+ $('password').type='password';
+ reveal.textContent='Show';
+ reveal.setAttribute('aria-label','Show password');
+}
+reveal?.addEventListener('click',()=>{
+ if($('password').type==='text')return maskPassword();
+ $('password').type='text';
+ reveal.textContent='Hide';
+ reveal.setAttribute('aria-label','Hide password');
+});
 listen('login-form','submit',async()=>{
- const {role}=await api('login',{name:$('name').value.trim(),password:$('password').value});
- clearRoom();location.replace(role==='faculty'?'/':'/live');
+ maskPassword();
+ const submit=$('login-submit');
+ submit.textContent='Signing in…';
+ try{
+  const {role}=await api('login',{name:$('name').value.trim(),password:$('password').value});
+  clearRoom();location.replace(role==='faculty'?'/':'/live');
+ }catch(error){
+  if(error.name==='TimeoutError'||error instanceof TypeError||error instanceof SyntaxError)
+   throw Error('Could not reach ClassroomOS. Check your connection and try again.');
+  if(error.status===401){
+   $('password').focus();
+   $('password').select();
+   throw Error('Check your username and password and try again.');
+  }
+  throw error;
+ }finally{submit.textContent='Sign in';}
 });
 listen('logout','click',async()=>{
  await api('logout',{});clearRoom();location.replace('/login');
