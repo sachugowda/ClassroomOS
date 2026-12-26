@@ -1,10 +1,11 @@
+import {accountWorkspace} from './workspace-sync.mjs';
 import {todayPage,icon} from './workspace.mjs';
 import {launchLive} from './live-client.mjs';
 import {ARRAY_CODE_ID,COMPLEXITY_ID,GROWTH_MODELS,runArrayChallenge,compareGrowth} from './dsa-labs.mjs';
-import {ACTIVITY_CATALOG,startActivity,activityPrompt,predict,advanceActivity} from './activities.mjs';
+import {activityTopic,ACTIVITY_CATALOG,startActivity,activityPrompt,predict,advanceActivity} from './activities.mjs';
 import {presentationSlides} from './projector.mjs';
 import {activityPanel} from './teaching-ui.mjs';
-import {ARTIFACT_FIELDS,FIELD_LABELS,PRIVATE_FIELDS,buildPackage,lessonAgenda,exportBrief,importPackage} from './faculty-studio.mjs';
+import {reuseLesson,ARTIFACT_FIELDS,FIELD_LABELS,PRIVATE_FIELDS,buildPackage,lessonAgenda,exportBrief,importPackage} from './faculty-studio.mjs';
 import {DSA_ID,pedagogies,autonomyOptions,defaultGeneralProfile,courseFor,profileFor,sectionsFor,allTopics,createCourse,addCourse,setProfile,updateSection} from './course-profile.mjs';
 import {makeSection,setDates,suggest,approve,saveDraft,discardDraft,complete,toggleCancellation,capacity,coverageStats,backlog} from './planner.mjs';
 import {generateDates,importDates,prepareLesson,learnerContract} from './preparation.mjs';
@@ -12,7 +13,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='classroomos.demo.v1';
 let store={A:makeSection(),B:makeSection(),C:makeSection()};
-try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved?.A&&saved?.B&&saved?.C) store=saved;}catch{}
+const remote=document.body?.dataset?.sync==='account'?accountWorkspace():null;
+let local;
+try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved?.A&&saved?.B&&saved?.C)local=saved;}catch{}
+const loaded=remote?await remote.open(local):local;
+if(loaded)store=loaded;
 let activeCourse=store.activeCourse===DSA_ID||Object.hasOwn(store.customCourses??{},store.activeCourse)?store.activeCourse:DSA_ID;
 let section='A',view='overview',date='',draft=null,answer=null,slideIndex=0,activityStates={},studentLanguage='';
 const course=()=>courseFor(store,activeCourse);
@@ -43,15 +48,16 @@ function updateLabDraft(target){
 const topicName=id=>topics().find(t=>t.id===id)?.title??id;
 const cards=(label,value,detail='')=>'<div class="card"><div class="muted-text">'+esc(label)+'</div><div class="metric">'+esc(value)+'</div><div class="small">'+esc(detail)+'</div></div>';
 const msg=(message,error=false)=>{$('notice').innerHTML=message?'<div class="notice'+(error?' error':'')+'">'+esc(message)+'</div>':''};
-function persist(proposed){
+async function persist(proposed){
+ if(remote){await remote.save(proposed);store=proposed;return;}
  try{localStorage.setItem(key,JSON.stringify(proposed));}
  catch{throw new Error('Could not save: browser storage is unavailable or full. Your previous saved data is unchanged. Keep this page open and retry.');}
  store=proposed;
 }
-function save(next){persist(updateSection(store,activeCourse,section,next));}
-function switchCourse(id){
+function save(next){return persist(updateSection(store,activeCourse,section,next));}
+async function switchCourse(id){
  if(id!==DSA_ID&&!Object.hasOwn(store.customCourses??{},id))throw new Error('Unknown course.');
- persist({...store,activeCourse:id});activeCourse=id;section='A';date='';draft=null;answer=null;resetPractice();$('section').value='A';render();
+ await persist({...store,activeCourse:id});activeCourse=id;section='A';date='';draft=null;answer=null;resetPractice();$('section').value='A';render();
 }
 function move(next){if(next!==view){answer=null;resetPractice();}view=next;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));msg('');render();}
 function nextSessionDate(){return data().dates.find(d=>d>=today()&&!data().cancelled.includes(d)&&data().plans[d]?.state!=='completed')??'';}
@@ -71,12 +77,28 @@ function packageStudio(plan,disabled){
  '<p class="small">The local template works without AI. For AI assistance, copy the prepared brief to your own authorized ChatGPT or Claude account, then import the JSON response. No direct account connection or API calls.</p>'+
  '<div class="actions"><button type="button" class="primary" data-action="build-package"'+disabled+'>Build lesson package</button>'+(pkg?'<button type="button" class="secondary" data-action="remove-package"'+disabled+'>Remove package</button>':'')+'</div>'+
  '<details class="studio-details"><summary>Use your own AI assistant</summary><p class="small">Only course scope, teaching preferences, language and duration are included in the brief. Review it before copying; do not include confidential data. Import replaces the current package and proposes new timing.</p><button type="button" class="secondary" data-action="export-brief"'+disabled+'>Prepare AI brief</button><label for="ai-brief">Copyable brief</label><textarea id="ai-brief" readonly placeholder="Prepare a brief to see it here."></textarea><label for="ai-response">Paste JSON response</label><textarea id="ai-response" maxlength="300000" placeholder="Paste the JSON object here"'+disabled+'></textarea><button type="button" class="secondary" data-action="import-package"'+disabled+'>Import lesson package</button></details>'+
- (pkg?'<p class="small">Review every field before approval. Faculty-only notes and expected evidence are excluded from Student preview. In this browser prototype they are not access-controlled storage.</p>'+pkg.items.map((item,i)=>'<details class="studio-details topic-package" '+(i===0?'open':'')+'><summary>'+esc(topicName(item.topicId))+'</summary><div class="package-fields">'+ARTIFACT_FIELDS.map(f=>'<label for="package-'+i+'-'+f+'">'+esc(FIELD_LABELS[f])+(PRIVATE_FIELDS.includes(f)?' <span class="private-label">Faculty only</span>':'')+'</label><textarea id="package-'+i+'-'+f+'" maxlength="4000" rows="3" required'+disabled+'>'+esc(item[f])+'</textarea>').join('')+'</div></details>').join(''):'<p class="small">Select your topics above, then build a draft. Nothing is shared until you approve the session.</p>')+'</section>';
+ (pkg?'<p class="small">Review every field before approval. Faculty-only notes and expected evidence are excluded from Student preview. '+(remote?'They stay in the faculty workspace.':'They are stored locally in this browser.')+'</p>'+pkg.items.map((item,i)=>'<details class="studio-details topic-package" '+(i===0?'open':'')+'><summary>'+esc(topicName(item.topicId))+'</summary><div class="package-fields">'+ARTIFACT_FIELDS.map(f=>'<label for="package-'+i+'-'+f+'">'+esc(FIELD_LABELS[f])+(PRIVATE_FIELDS.includes(f)?' <span class="private-label">Faculty only</span>':'')+'</label><textarea id="package-'+i+'-'+f+'" maxlength="4000" rows="3" required'+disabled+'>'+esc(item[f])+'</textarea>').join('')+'</div></details>').join(''):'<p class="small">Select your topics above, then build a draft. Nothing is shared until you approve the session.</p>')+'</section>';
 }
 function readSessionPlan(fd){
  const plan={...draft,topicIds:fd.getAll('topic'),materials:$('materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),objectives:$('objectives').value.trim(),problem:$('problem').value.trim(),coding:$('coding').value.trim(),activity:$('activity').value.trim(),assessment:$('assessment').value.trim(),activityIds:fd.getAll('activity-tool'),rules:{hints:fd.has('hints'),solutions:fd.has('solutions'),externalResearch:fd.has('externalResearch')},phases:draft.phases.map((p,i)=>({...p,minutes:Number(fd.getAll('phase')[i])}))};
  if(draft.lessonPackage)plan.lessonPackage={...draft.lessonPackage,items:draft.lessonPackage.items.map((item,i)=>({topicId:item.topicId,...Object.fromEntries(ARTIFACT_FIELDS.map(f=>[f,$('package-'+i+'-'+f).value]))}))};
  return plan;
+}
+function reusableLessons(){
+ const sources=sectionsFor(store,activeCourse);
+ return ['A','B','C'].flatMap(key=>Object.values(sources[key].plans)
+  .filter(p=>!sources[key].cancelled.includes(p.date))
+  .map(plan=>({key,plan}))).sort((a,b)=>b.plan.date.localeCompare(a.plan.date));
+}
+function reusePanel(){
+ if(data().plans[date])return '';
+ const choices=reusableLessons();
+ if(!choices.length)return '';
+ return '<details class="card studio-scope"><summary>Reuse a saved lesson</summary>'+
+  '<p class="small">Bring an earlier lesson into this date as an editable draft. Check section resources and timing before approval.</p>'+
+  '<label for="reuse-source">Source lesson</label><select class="full" id="reuse-source">'+choices.map(({key,plan},i)=>
+   '<option value="'+i+'">'+esc('Section '+key+' · '+plan.date+' · '+plan.topicIds.map(topicName).join(', ')+' · '+plan.state)+'</option>').join('')+
+  '</select><div class="actions"><button type="button" class="secondary" data-action="reuse">Copy into draft</button></div></details>';
 }
 function session(){
  const s=data();updateDate();
@@ -91,12 +113,12 @@ function session(){
  }
  const disabled=draft.state==='completed'?' disabled':'';
  return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Drafts use local planning rules and editable lesson templates, not a connected AI. Review scope and effort before approval.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
- '<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
+ reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
- (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+'</span></span></label>').join('')+'</section>':'')+
+ (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
   '<details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Session-wide learning summary'+(draft.lessonPackage?' <span class="small">· fallback fields</span>':'')+'</summary><p class="small">'+(draft.lessonPackage?'Topic package takes precedence in Student preview; these summary fields are retained as a fallback. ':'')+'Generate a starting point from your selected topics. This replaces the activity fields, not your topic choices, timing or policy.</p><div class="actions"><button type="button" class="secondary" data-action="prepare"'+disabled+'>Prepare from selected topics</button></div><label for="objectives">Learning objectives</label><textarea id="objectives"'+disabled+'>'+esc(draft.objectives??'')+'</textarea><label for="activity">Student activity</label><textarea id="activity"'+disabled+'>'+esc(draft.activity)+'</textarea><label for="problem">Applied problem / use case</label><textarea id="problem"'+disabled+'>'+esc(draft.problem??'')+'</textarea><label for="coding">'+(profile().domain==='programming'?'Coding assignment':'Applied assignment')+'</label><textarea id="coding"'+disabled+'>'+esc(draft.coding??'')+'</textarea><label for="assessment">Independent assessment</label><textarea id="assessment"'+disabled+'>'+esc(draft.assessment)+'</textarea></details>'+
  '<section class="card"><h2>Teaching resources</h2><p class="small">Reference titles or authorized URLs only; material contents are not uploaded or sent to AI.</p><label for="materials">Material references, one per line</label><textarea id="materials"'+disabled+'>'+esc(draft.materials.join('\n'))+'</textarea></section>'+
- '<section class="card"><h2>Session timing</h2><div class="phases">'+draft.phases.map((p,i)=>'<label class="phase">'+esc(p.name)+'<input type="number" min="0" max="120" required name="phase" value="'+p.minutes+'"'+disabled+'></label>').join('')+'</div><p class="small">Total must equal '+s.duration+' minutes.</p></section>'+
+ '<section class="card"><h2>Session timing</h2><div class="phases">'+draft.phases.map((p,i)=>'<label class="phase">'+esc(p.name)+'<input type="number" min="0" max="120" required name="phase" value="'+p.minutes+'"'+disabled+'></label>').join('')+'</div><p class="small"><span id="time-summary" role="status">'+draft.phases.reduce((n,p)=>n+p.minutes,0)+' of '+s.duration+' minutes planned</span></p></section>'+
  '<section class="card"><h2>Tutoring policy</h2><p class="small">Stored policy only — enforcement will be wired to the learning engine later.</p>'+[['hints','Allow hints'],['solutions','Allow complete solutions'],['externalResearch','Allow external research']].map(([k,n])=>'<label class="check row"><input type="checkbox" name="'+k+'" '+(draft.rules[k]?'checked':'')+disabled+'>'+n+'</label>').join('')+'<div class="actions">'+(draft.state==='draft'?'<button class="secondary" type="submit" name="intent" value="draft">Save draft</button>':'')+'<button class="primary" type="submit" name="intent" value="approve"'+disabled+'>Approve session</button></div></section></form>'+
  (s.plans[date]?.state==='approved'?'<section class="card"><h2>Record actual coverage</h2><p class="small">Use after class. This updates the syllabus backlog, not student mastery.</p><form id="coverage-form">'+s.plans[date].topicIds.map(id=>'<label>'+esc(topicName(id))+'<select class="full" name="'+id+'"><option value="pending">Not covered</option><option value="partial">Partially covered</option><option value="complete">Covered</option></select></label>').join('')+'<div class="actions"><button class="primary">Complete session</button></div></form></section>':'');
 }
@@ -110,7 +132,7 @@ function student(){
  const plan=selected?contractFor(selected.date):null;
  return '<div class="student"><section class="card"><span class="badge">Student preview · Section '+section+'</span><h2>Approved learning session</h2>'+
  (!plan?'<p>No approved session. Ask your faculty to approve one in Session Studio.</p>':'<p class="muted-text">'+esc(plan.date)+' · Prepared by faculty</p><label for="student-date">Approved session date</label><select class="full" id="student-date">'+list.map(p=>'<option'+(p.date===plan.date?' selected':'')+'>'+esc(p.date)+'</option>').join('')+'</select>'+plan.topicIds.map(id=>'<div class="task"><strong>'+esc(topicName(id))+'</strong></div>').join('')+
- (plan.materials.length?'<h3>Faculty resources</h3><p class="multiline">'+esc(plan.materials.join('\n'))+'</p>':'')+(plan.lessonItems?plan.lessonItems.map(item=>'<section class="student-topic"><h3>'+esc(topicName(item.topicId))+'</h3>'+[['objective','Learning objective'],['slides','Concept notes'],['example','Example'],['activity','Try it'],['assignment','Practice'],['exitTicket','Independent check']].map(([key,label])=>'<h4>'+esc(label)+'</h4><p class="multiline">'+esc(item[key])+'</p>'+(key==='activity'?(plan.activityIds??[]).filter(id=>ACTIVITY_CATALOG.some(a=>a.id===id&&a.topicId===item.topicId)).map(id=>activityPanel(stateFor(id))).join(''):'')).join('')+'</section>').join(''):(plan.objectives?'<h3>Learning objectives</h3><p class="multiline">'+esc(plan.objectives)+'</p>':'')+'<h3>Explore and practice</h3><p class="multiline">'+esc(plan.activity)+'</p>'+(plan.problem?'<h3>Apply your learning</h3><p class="multiline">'+esc(plan.problem)+'</p>':'')+(plan.coding?'<h3>'+(profile().domain==='programming'?'Coding challenge':'Applied assignment')+'</h3><p class="multiline">'+esc(plan.coding)+'</p>':'')+(plan.activityIds??[]).map(id=>activityPanel(stateFor(id))).join('')+'<h3>Check your understanding</h3><p class="multiline">'+esc(plan.assessment)+'</p>')+(profile().domain==='programming'?'<h3>Choose your coding language</h3><p class="small">Language preference for future general coding tasks; the optional array lab uses a bounded Python-style teaching subset.</p><select class="full" id="student-language" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===(studentLanguage||plan.language)?' selected':'')+'>'+l+'</option>').join('')+'</select>':'')+'')+'</section>'+
+ (plan.materials.length?'<h3>Faculty resources</h3><p class="multiline">'+esc(plan.materials.join('\n'))+'</p>':'')+(plan.lessonItems?plan.lessonItems.map(item=>'<section class="student-topic"><h3>'+esc(topicName(item.topicId))+'</h3>'+[['objective','Learning objective'],['slides','Concept notes'],['example','Example'],['activity','Try it'],['assignment','Practice'],['exitTicket','Independent check']].map(([key,label])=>'<h4>'+esc(label)+'</h4><p class="multiline">'+esc(item[key])+'</p>'+(key==='activity'?(plan.activityIds??[]).filter(id=>activityTopic(id,plan.topicIds)===item.topicId).map(id=>activityPanel(stateFor(id))).join(''):'')).join('')+'</section>').join(''):(plan.objectives?'<h3>Learning objectives</h3><p class="multiline">'+esc(plan.objectives)+'</p>':'')+'<h3>Explore and practice</h3><p class="multiline">'+esc(plan.activity)+'</p>'+(plan.problem?'<h3>Apply your learning</h3><p class="multiline">'+esc(plan.problem)+'</p>':'')+(plan.coding?'<h3>'+(profile().domain==='programming'?'Coding challenge':'Applied assignment')+'</h3><p class="multiline">'+esc(plan.coding)+'</p>':'')+(plan.activityIds??[]).map(id=>activityPanel(stateFor(id))).join('')+'<h3>Check your understanding</h3><p class="multiline">'+esc(plan.assessment)+'</p>')+(profile().domain==='programming'?'<h3>Choose your coding language</h3><p class="small">Language preference for future general coding tasks; the optional array lab uses a bounded Python-style teaching subset.</p><select class="full" id="student-language" aria-label="Choose coding language">'+['Python','C','C++','Java','JavaScript'].map(l=>'<option'+(l===(studentLanguage||plan.language)?' selected':'')+'>'+l+'</option>').join('')+'</select>':'')+'')+'</section>'+
  (activeCourse===DSA_ID&&plan?.topicIds.includes('queues')?'<section class="card"><h2>Try a quick DSA activity</h2><p>Customers at a bank are served in the order they arrive. Which data structure matches that behavior?</p>'+['Stack','Queue','Binary tree'].map((v,i)=>'<button class="secondary answer" data-action="answer" data-answer="'+i+'">'+esc(v)+'</button>').join('')+
  (answer!==null?'<div class="task" role="status">'+(answer===1?'Correct! A queue serves the earliest arrival first (FIFO).':'Try again: which structure removes the earliest inserted item?')+'</div>':'')+
  '<p class="small">Example rule-based exercise. It is not an AI tutor, a recorded assessment, or a live student account.</p></section>':'')+'</div>';
@@ -151,12 +173,19 @@ document.querySelectorAll('nav button,nav a').forEach(el=>el.insertAdjacentHTML(
 const logo=document.querySelector('.mark');if(logo)logo.innerHTML=icon('layers');
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
-$('screen').addEventListener('input',e=>{updateLabDraft(e.target);});
+$('screen').addEventListener('input',e=>{
+ if(e.target.name==='phase'){
+  const total=[...document.querySelectorAll('input[name=phase]')].reduce((n,el)=>n+Number(el.value),0);
+  const diff=data().duration-total;
+  $('time-summary').textContent=total+' of '+data().duration+' minutes planned'+(diff?' · '+Math.abs(diff)+(diff>0?' minutes left':' minutes over'):'');
+ }
+ updateLabDraft(e.target);
+});
 $('screen').addEventListener('change',async e=>{
  if(updateLabDraft(e.target))return;
  if(e.target.id==='student-language'){studentLanguage=e.target.value;return;}
  if(['session-date','student-date'].includes(e.target.id)){date=e.target.value;draft=null;answer=null;resetPractice();render()}
- if(e.target.id==='course-select'){try{switchCourse(e.target.value);msg('Course switched.')}catch(err){msg(err.message,true);render();}return;}
+ if(e.target.id==='course-select'){try{await switchCourse(e.target.value);msg('Course switched.')}catch(err){msg(err.message,true);render();}return;}
  if(e.target.id==='new-domain'){if(e.target.value==='programming')$('new-pedagogy').value='hands-on';else $('new-pedagogy').value='hybrid';return;}
  if(e.target.id==='syllabus-file'){
    const file=e.target.files[0],field=$('course-syllabus');if(!file)return;
@@ -181,6 +210,12 @@ $('screen').addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  try{
  const action=b.dataset.action;
+ if(action==='reuse'){
+   const source=reusableLessons()[Number($('reuse-source').value)];
+   if(!source||!confirm('Replace the current unsaved edits with this lesson? The source stays unchanged.'))return;
+   draft=reuseLesson(source.plan,data(),date,topics());render();
+   msg('Copied from Section '+source.key+'. Review the timing, language and materials, then save your draft.');return;
+ }
  if(action==='upcoming'){date=b.dataset.date;draft=null;move('session');return;}
  if(action==='today-preview'||action==='today-live'){
    date=nextSessionDate();draft=null;
@@ -189,6 +224,7 @@ $('screen').addEventListener('click',async e=>{
  }
  if(action==='launch-live'||action==='today-live'){
    const plan=contractFor(date);if(!['session','overview'].includes(view)||!plan?.lessonItems?.length)throw new Error('Approve a lesson package before starting a room.');
+   if(remote)await remote.check();
    if(!globalThis.confirm('Open the existing active room in this tab, or create a temporary demo from this saved approved lesson? Use synthetic participants only.'))return;
    b.disabled=true;try{await launchLive({...plan,lessonItems:plan.lessonItems.map(item=>({...item,title:topicName(item.topicId)}))});}finally{b.disabled=false;}return;
  }
@@ -266,36 +302,36 @@ $('screen').addEventListener('click',async e=>{
  }
  if(action==='discard-draft'){
    if(!globalThis.confirm('Discard this saved draft? Its teaching date will remain available.'))return;
-   save(discardDraft(data(),b.dataset.date));draft=null;render();msg('Saved draft discarded. Teaching date retained.');
+   await save(discardDraft(data(),b.dataset.date));draft=null;render();msg('Saved draft discarded. Teaching date retained.');
  }
- if(action==='cancel'){save(toggleCancellation(data(),b.dataset.date));draft=null;answer=null;resetPractice();render();msg('Calendar updated. Remaining capacity has been recalculated.')}
+ if(action==='cancel'){await save(toggleCancellation(data(),b.dataset.date));draft=null;answer=null;resetPractice();render();msg('Calendar updated. Remaining capacity has been recalculated.')}
  if(action==='suggest'){draft=suggest(data(),date,topics());if(draft.topicIds.length)draft={...draft,...prepared(draft.topicIds,draft.language)};render();msg('Suggested draft prepared. Review and modify before approval.')}
  if(action==='answer'){answer=Number(b.dataset.answer);render()}
  }catch(err){msg(err.message,true)}
 });
-$('screen').addEventListener('submit',e=>{
+$('screen').addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,fd=new FormData(f);
  try{
  if(f.id==='profile-form'){
-   persist(setProfile(store,activeCourse,readProfile('profile',profile().domain)));draft=null;render();msg('Teaching profile saved. Existing plans were retained.');
+   await persist(setProfile(store,activeCourse,readProfile('profile',profile().domain)));draft=null;render();msg('Teaching profile saved. Existing plans were retained.');
  }
  if(f.id==='new-course-form'){
    const record=createCourse({code:$('course-code').value,title:$('course-title').value,source:$('course-source').value,syllabus:$('course-syllabus').value,verified:$('syllabus-verified').checked,profile:readProfile('new',$('new-domain').value)});
-   persist(addCourse(store,record));activeCourse=record.id;section='A';date='';draft=null;answer=null;resetPractice();$('section').value='A';render();msg('Course created. Add teaching dates in Academic calendar.');
+   await persist(addCourse(store,record));activeCourse=record.id;section='A';date='';draft=null;answer=null;resetPractice();$('section').value='A';render();msg('Course created. Add teaching dates in Academic calendar.');
  }
  if(f.id==='calendar-form'){
    const duration=Number($('duration').value);
    if(!Number.isInteger(duration)||duration<30||duration>120)throw new Error('Class duration must be 30–120 minutes.');
    if(duration!==data().duration&&Object.values(data().plans).some(p=>p.state==='approved'||p.state==='draft'))throw new Error('Retain the existing duration while draft or approved sessions exist.');
-   save({...setDates(data(),$('dates').value.split(/\r?\n/)),duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
+   await save({...setDates(data(),$('dates').value.split(/\r?\n/)),duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
  }
  if(f.id==='session-form'){
    const plan=readSessionPlan(fd);
    const savingDraft=e.submitter?.value==='draft';
    if(plan.lessonPackage&&!savingDraft&&!globalThis.confirm('Confirm that you reviewed the public content, faculty notes, scope and timing. Approve this package for Student preview?'))return;
-   save(savingDraft?saveDraft(data(),plan,topics()):approve(data(),plan,topics()));draft=null;resetPractice();render();msg(savingDraft?'Draft saved. Students cannot see it yet.':'Session approved. Open Student preview to review the published activity.');
+   await save(savingDraft?saveDraft(data(),plan,topics()):approve(data(),plan,topics()));draft=null;resetPractice();render();msg(savingDraft?'Draft saved. Students cannot see it yet.':'Session approved. Open Student preview to review the published activity.');
  }
- if(f.id==='coverage-form'){save(complete(data(),date,Object.fromEntries(fd)));draft=null;render();msg('Coverage recorded. Remaining syllabus and available sessions recalculated.')}
+ if(f.id==='coverage-form'){await save(complete(data(),date,Object.fromEntries(fd)));draft=null;render();msg('Coverage recorded. Remaining syllabus and available sessions recalculated.')}
  }catch(err){msg(err.message,true)}
 });
 document.addEventListener?.('keydown',e=>{if(view!=='projector'||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;if(e.key==='Escape'){e.preventDefault();move('session');$('present-launch')?.focus();}else if(['ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){e.preventDefault();slideIndex+=e.key==='ArrowRight'?1:-1;render();$('slide-content')?.focus();}});

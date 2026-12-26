@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildPackage,lessonAgenda,exportBrief,importPackage,publicPackage,validatePackage,ARTIFACT_FIELDS} from '../src/faculty-studio.mjs';
+import {reuseLesson,buildPackage,lessonAgenda,exportBrief,importPackage,publicPackage,validatePackage,ARTIFACT_FIELDS} from '../src/faculty-studio.mjs';
 import {topics,course} from '../src/curriculum.mjs';
 import {makeSection,setDates,suggest,saveDraft,approve,toggleCancellation} from '../src/planner.mjs';
 import {learnerContract} from '../src/preparation.mjs';
@@ -59,4 +59,19 @@ test('general course scaffold honors inquiry and uses applied rather than coding
  const pkg=buildPackage(['velocity'],scope,general);
  assert.match(pkg.items[0].activity,/hypothesis/);assert.match(pkg.items[0].assignment,/scenario/);
  assert.doesNotMatch(pkg.items[0].assignment,/code|pseudocode/);
+});
+
+test('reusing a completed lesson creates an independent draft with section timing',()=>{
+ const date='2027-01-11',target={...setDates(makeSection(),[date]),duration:45,materials:['Section B worksheet']};
+ const source={...suggest(target,date),date:'2027-01-05',topicIds:ids,state:'completed',actual:{adt:'complete'},
+  lessonPackage:buildPackage(ids,topics,profile),phases:lessonAgenda(ids,topics,60),materials:['Cards']};
+ const copy=reuseLesson(source,target,date,topics);
+ assert.equal(copy.state,'draft');assert.equal(copy.date,date);assert.ok(!('actual' in copy));
+ assert.deepEqual(copy.materials,['Section B worksheet','Cards']);
+ assert.equal(copy.phases.reduce((n,p)=>n+p.minutes,0),45);
+ copy.lessonPackage.items[0].objective='Changed';
+ assert.notEqual(source.lessonPackage.items[0].objective,'Changed');
+ const saved=saveDraft(target,copy);
+ assert.equal(learnerContract(saved,date),null);
+ assert.throws(()=>reuseLesson(source,saved,date,topics));
 });

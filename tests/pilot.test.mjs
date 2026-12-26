@@ -5,6 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
+import {makeSection,setDates,suggest,saveDraft} from '../src/planner.mjs';
 import {accounts} from '../scripts/accounts.mjs';
 
 test('local account store enforces role, unique names, session expiry and logout',async t=>{
@@ -54,6 +55,22 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  const student=await login(a),wrong=await login(b),peer=await login(c);
  await call('/api/roster',{cookie:student,status:403});
  await call('/api/roster',{cookie:student,body:{name:'fake',section:'A'},status:403});
+ const endpoint='/api/workspace';
+ await call(endpoint,{cookie:student,status:403});
+ await call(endpoint,{cookie:student,body:{},status:403});
+ await call(endpoint,{status:401});
+ assert.deepEqual(await call(endpoint,{cookie:faculty}),{revision:0,document:null});
+ const d='2027-01-04',sec=setDates(makeSection(),[d]);
+ const document={A:saveDraft(sec,{...suggest(sec,d),objectives:'Private draft'}),B:makeSection(),C:makeSection()};
+ const write=(revision,status=200)=>call(endpoint,{cookie:faculty,body:{document,revision},status});
+ await call(endpoint,{cookie:faculty,body:{revision:0,document:{}},status:422});
+ assert.deepEqual(await write(0),{revision:1});
+ await write(0,409);
+ const otherDevice=await login(teacher);
+ assert.deepEqual(await call(endpoint,{cookie:otherDevice}),{revision:1,document});
+ document.B=setDates(makeSection(),[d]);
+ await write(1);
+ await call(endpoint,{cookie:otherDevice,body:{revision:1,document},status:409});
  const contract={schemaVersion:2,courseId:'cse-2004',sectionId:'A',date:'2027-01-04',materials:[],topicIds:['adt'],activityIds:['adt-stack'],
  lessonItems:[{topicId:'adt',title:'ADT',objective:'Goal',slides:'Notes',example:'Example',activity:'Activity',assignment:'Task',exitTicket:'Check'}]};
  await call('/api/live/create',{cookie:student,body:{contract},status:403});
@@ -70,6 +87,7 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  await call('/api/logout',{cookie:student,body:{}});
  await call('/api/live/state',{cookie:student,key:learner.token,status:401});
  await stop();await start();
+ assert.deepEqual(await call(endpoint,{cookie:otherDevice}),{revision:2,document});
  const roster=await call('/api/roster',{cookie:await login(teacher)});
  assert.equal(roster.students.length,3);assert.equal(roster.reports.length,1);
  assert.equal(roster.reports[0].name,a.name);assert.equal(roster.reports[0].status,'finished');

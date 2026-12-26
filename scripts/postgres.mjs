@@ -1,3 +1,4 @@
+import {workspaceStore} from './workspace.mjs';
 import {identity,digest,deny} from './identity.mjs';
 
 export function connection(env=process.env,cloud=false){
@@ -30,7 +31,12 @@ export async function postgres(options){
    await query('INSERT INTO classroom_private.sessions VALUES($1,$2,$3)',[id,name,time+28800000]);
   }
  });
- return {...auth,
+ const workspaces=workspaceStore(
+  async owner=>(await query('SELECT revision,document FROM classroom_private.workspaces WHERE owner=$1',[owner])).rows[0],
+  async(owner,revision,document)=>(await (revision===0
+    ?query('INSERT INTO classroom_private.workspaces VALUES($1,1,$2) ON CONFLICT DO NOTHING RETURNING revision',[owner,document])
+    :query('UPDATE classroom_private.workspaces SET document=$2,revision=revision+1 WHERE owner=$1 AND revision=$3 RETURNING revision',[owner,document,revision]))).rows[0]);
+ return {...auth,...workspaces,
   identify:async id=>id?(await query('SELECT u.name,u.role,u.section FROM classroom_private.sessions s JOIN classroom_private.users u USING(name) WHERE s.id=$1 AND s.expires>$2',[digest(id),Date.now()])).rows[0]:undefined,
   logout:id=>query('DELETE FROM classroom_private.sessions WHERE id=$1',[digest(id)]),
   roster:async()=>(await query("SELECT name,section FROM classroom_private.users WHERE role='student' ORDER BY section,name")).rows,

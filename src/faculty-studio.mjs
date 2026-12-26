@@ -44,6 +44,16 @@ const curated={
   teachingNotes:'Model the logical length separately from capacity. Ask for a prediction first and reveal shifts one at a time. Have students compare traces with a partner.',
   expectedEvidence:'After the example insertion, order is [21, 30, 35, 48, 52]. Look for correct shift direction and bounds checks. For fixed-width contiguous arrays, indexed access is constant time; insertion at the beginning may take linear time.'
  },
+ stacks:{
+  objective:'Implement a stack and explain how undo uses last-in, first-out order.',
+  slides:'1. Which edit should Undo reverse first?\n2. Push each edit onto the top of a stack.\n3. Pop removes the most recent edit. Peek reads it without removing it.\n4. Decide what Undo should do when the stack is empty.',
+  example:'Type C, A, T. Undo twice, then type R. Predict the visible text and the remaining stack after each action.',
+  activity:'In pairs, use paper slips or a phone note to simulate an editor. One student calls push(A), push(B), pop(), push(C), peek(). The other records the stack after each call. Swap roles and test an empty pop.',
+  assignment:'Build a text editor that accepts one character at a time and supports Undo. Test an empty document, two consecutive undo operations and a new edit after undo.',
+  exitTicket:'An editor accepts D, S, A, Undo, Undo, B. What text remains? Explain why a queue would give a different result.',
+  teachingNotes:'Bring slips of paper. Ask for predictions before moving a slip. In Python, demonstrate list.append and list.pop, then let pairs choose their implementation.',
+  expectedEvidence:'The first example ends with CR. The independent example ends with DB. Look for correct LIFO reasoning, a non-destructive peek and defined empty-stack behavior.'
+ },
  queues:{
   objective:'Explain FIFO and trace enqueue and dequeue operations.',
   slides:'1. A queue models arrival order.\n2. Enqueue at the back; dequeue from the front.\n3. Handle an empty queue explicitly.\n4. Discuss implementation trade-offs.',
@@ -113,4 +123,29 @@ export function importPackage(raw,ids,scope){
 export function publicPackage(pkg,ids,scope){
  // Explicit allowlist; never forward notes, answer guides, unrecognized model fields or source prompt.
  return validatePackage(pkg,ids,scope).items.map(item=>({topicId:item.topicId,...Object.fromEntries(PUBLIC_FIELDS.map(k=>[k,item[k]]))}));
+}
+
+// Copy teaching material only. Each section owns its schedule and approval.
+export function reuseLesson(source,target,date,scope){
+ if(!source||!['draft','approved','completed'].includes(source.state)||target.plans[date]||
+    !target.dates.includes(date)||target.cancelled.includes(date))throw Error('Choose an unplanned teaching date.');
+ const plan=structuredClone(source);
+ delete plan.actual;
+ plan.date=date;
+ plan.state='draft';
+ plan.materials=[...new Set([...target.materials,...plan.materials])];
+ if(plan.phases.reduce((n,p)=>n+p.minutes,0)!==target.duration){
+  if(plan.lessonPackage)plan.phases=lessonAgenda(plan.topicIds,scope,target.duration);
+  else{
+   const total=plan.phases.reduce((n,p)=>n+p.minutes,0);
+   let elapsed=0,assigned=0;
+   for(const phase of plan.phases){
+    elapsed+=phase.minutes;
+    const end=Math.round(elapsed*target.duration/total);
+    phase.minutes=end-assigned;
+    assigned=end;
+   }
+  }
+ }
+ return plan;
 }

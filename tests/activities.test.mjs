@@ -70,3 +70,12 @@ test('local package applies profile guidance; activity prompt does not render an
  assert.doesNotMatch(html,/Push adds A to the top/);
  assert.match(activityPanel(predict(state,'A')),/Push adds A to the top/);
 });
+
+test('the stacks lesson can use the stack simulator once and keeps its answer private',()=>{
+ const date='2027-01-07',section=setDates(makeSection(),[date]),topicIds=['stacks'];
+ const p={...suggest(section,date),topicIds,lessonPackage:buildPackage(topicIds,topics,profile),activityIds:['adt-stack']};
+ const contract=learnerContract(approve(section,p),date);
+ assert.match(contract.lessonItems[0].assignment,/Undo/);
+ assert.ok(!JSON.stringify(contract).includes('ends with DB'));
+ assert.equal(presentationSlides(contract,topics).filter(s=>s.kind==='activity').length,1);
+});

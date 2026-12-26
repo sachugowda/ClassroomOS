@@ -73,3 +73,8 @@ button[data-live=end]{color:#ad3830}.host-grid{display:grid;grid-template-column
  .workspace:not(.projector-mode) main,.faculty-room .live-main{padding:20px 16px}.top{height:58px;padding:0 14px}aside{padding:8px 14px}.aside-label,aside>.small,.nav-title{display:none}aside>strong{margin:0;font-size:13px}nav{flex-wrap:nowrap;overflow:auto;margin-top:7px}nav button,.room-link{white-space:nowrap;padding:9px 10px;font-size:13px;gap:6px;min-height:42px}
  #today-label{display:none}.toolbar{margin-bottom:18px}.spotlight{padding:18px}.spotlight .flex{flex-wrap:wrap}.spotlight time{font-size:13px}.spotlight h2{margin:14px 0 8px}.spotlight .actions button{flex:auto;min-height:44px}.today-grid{margin-top:27px}.coming{gap:9px}.coming>.glyph{display:none}.host-grid{display:flex;flex-direction:column}.stage-box{padding:15px}.progress-side{padding:0;border:none}.step-body{max-height:none}.host-heading{margin-bottom:15px}.host-heading .actions{width:100%}.host-heading h1{letter-spacing:-.5px}.live-roster{max-height:340px}.live-main .toolbar{flex-wrap:wrap}.controls{gap:6px}.controls button{padding:9px 10px}
 }
+
+.workspace-status{margin:-10px 0 18px;color:#525566;font-variant-numeric:tabular-nums}
+.workspace-status button{margin-left:6px}
+.projector-mode .workspace-status{display:none}
+#reuse-source{min-width:0;max-width:100%;text-overflow:ellipsis}

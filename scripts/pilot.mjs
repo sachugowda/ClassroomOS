@@ -33,6 +33,16 @@ export function pilot(db=accounts(),origin){
     if(!api)return redirect('/live');
     json(res,403,{error:'Faculty access required.'});return true;
    }
+   if(path==='/api/workspace'){
+    if(req.method==='GET')json(res,200,await db.loadWorkspace(user.name));
+    else if(req.method==='POST'){
+     const input=await body(req,4*1024*1024);
+     const current=await db.identify(id);
+     if(current?.role!=='faculty'||current.name!==user.name)json(res,401,{error:'Sign in again.'});
+     else json(res,200,await db.saveWorkspace(user.name,input));
+    }else json(res,405,{error:'Method unavailable.'});
+    return true;
+   }
    if(path==='/api/roster'&&req.method==='GET'){
     json(res,200,{students:await db.roster(),reports:await db.history()});return true;
    }
