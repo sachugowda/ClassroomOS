@@ -9,6 +9,9 @@ Today shows the next eligible session, saved lesson sequence, later dates and co
  
 The workspace uses CSS and a checked-in subset of Tailwind utilities. Run `npm run build:css` to regenerate them after changing utility classes (requires npm registry access). The browser workflow builds the utilities before exercising the UI. No frontend framework or network dependency at runtime.
 
+## PostgreSQL and hosted rehearsal
+See [cloud pilot setup](docs/CLOUD-PILOT.md) for the opt-in Railway and Supabase configuration. Run `npm run cohort -- 52157` for a local 90-client rehearsal. Use synthetic accounts only.
+
 ## v0.8 · Local DSA account pilot
 
 Use Node 22.13+ or 24 for built-in SQLite. From the project root, run:

@@ -41,7 +41,7 @@ const server=createServer(async(req,res)=>{
         .replace('No real student accounts or AI.','Local DSA pilot · synthetic accounts only.')
         .replace('This room lasts until server restart or expiry; no AI tutor or real student account is connected.','Room access expires on restart or after four hours. The latest report per step stays in the local database.');
     }
-    if(cloud&&extname(path)==='.html')body=body.toString().replaceAll('Local pilot','Synthetic pilot').replaceAll('Local DSA pilot','Hosted DSA pilot').replaceAll('local database','pilot database');
+    if(cloud&&extname(path)==='.html')body=body.toString().replaceAll('Live demo rooms are temporary on this computer.','Live rooms expire on server restart or after four hours.').replaceAll('Local pilot','Synthetic pilot').replaceAll('Local DSA pilot','Hosted DSA pilot').replaceAll('local database','pilot database');
     res.writeHead(200,{'Content-Type':types[extname(path)],'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});
     res.end(req.method==='HEAD'?undefined:body);
   }catch{res.writeHead(404);res.end('Not found');}
