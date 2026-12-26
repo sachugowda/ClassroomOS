@@ -78,3 +78,9 @@ button[data-live=end]{color:#ad3830}.host-grid{display:grid;grid-template-column
 .workspace-status button{margin-left:6px}
 .projector-mode .workspace-status{display:none}
 #reuse-source{min-width:0;max-width:100%;text-overflow:ellipsis}
+.resource-review{width:min(740px,94vw);max-height:86vh;color:#202236;border:1px solid #dddfe7;border-radius:12px;padding:0 22px 20px}
+.resource-review::backdrop{background:#15172b66}
+.resource-review form{position:sticky;top:0;background:white;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;border-bottom:1px solid #e6e6ed}
+.resource-review section{border-left:3px solid #6558da;background:#f7f7fb;margin:14px 0;padding:16px}
+.resource-review h3{margin:6px 0;font-size:17px}
+.resource-review p{line-height:1.6}

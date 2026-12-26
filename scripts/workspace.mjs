@@ -1,4 +1,4 @@
-import {validDate,approve} from '../src/planner.mjs';
+import {validDate,saveDraft} from '../src/planner.mjs';
 import {validateProfile,allTopics,DSA_ID,courseFor} from '../src/course-profile.mjs';
 import {deny} from './identity.mjs';
 
@@ -17,7 +17,7 @@ function checkSections(sections,scope){
    check(dates.has(date)&&date===p.date&&['approved','draft','completed'].includes(p.state));
    check(strings(p.materials)&&object(p.rules)&&p.phases.length>0&&p.phases.every(x=>typeof x.name==='string'));
    // Validate even historical plans without attempting an actual approval.
-   approve({...s,dates:[date],cancelled:[],plans:{}},p,scope);
+   saveDraft({...s,dates:[date],cancelled:[],plans:{}},p,scope);
   }
  }
 }

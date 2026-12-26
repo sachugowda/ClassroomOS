@@ -1,19 +1,24 @@
 import {activityTopic} from './activities.mjs';
 // Project only approved public learner-contract fields; never pass faculty-only package fields here.
 function chunks(text,max=340){
- const lines=String(text??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),out=[];
- let current='';
- for(const line of lines){
-  for(const word of line.split(/\s+/)){
-   for(let i=0;i<word.length;i+=max){
-    const part=word.slice(i,i+max);
-    if(current&&current.length+part.length+1>max){out.push(current);current='';}
-    current+=(current?' ':'')+part;
-   }
+ const out=[];
+ let rest=String(text??'').replace(/\r\n?/g,'\n');
+ while(rest.length){
+  let end=Math.min(max,rest.length);
+  // Prefer whole lines and keep leading spaces in code examples.
+  const lines=rest.slice(0,end).split('\n');
+  if(lines.length>8)end=lines.slice(0,8).join('\n').length+1;
+  else if(end<rest.length){
+   const line=rest.lastIndexOf('\n',end-1);
+   const space=rest.lastIndexOf(' ',end-1);
+   if(line>=0)end=line+1;
+   else if(space>max/2)end=space+1;
+   else if(/[\uD800-\uDBFF]/.test(rest[end-1]))end--;
   }
-  if(current&&current.length>max*.60){out.push(current);current='';}else if(current)current+='\n';
+  const part=rest.slice(0,end);
+  if(part.trim())out.push(part);
+  rest=rest.slice(end);
  }
- if(current.trim())out.push(current.trim());
  return out;
 }
 export function presentationSlides(contract,scope){
@@ -24,6 +29,7 @@ export function presentationSlides(contract,scope){
   add(item,'Learning objective',item.objective);
   add(item,'Concept notes',item.slides);
   add(item,'Worked example',item.example);
+  if(contract.materials?.length)add(item,'Resources',contract.materials.join('\n'));
   add(item,'Class activity',item.activity);
   for(const tool of contract.activityIds??[]){
    if(activityTopic(tool,contract.topicIds)===item.topicId)slides.push({kind:'activity',topicId:item.topicId,title:title(item.topicId),label:'Guided practice demo',activityId:tool});

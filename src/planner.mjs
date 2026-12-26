@@ -1,5 +1,5 @@
 import { topics } from './curriculum.mjs';
-import {validatePackage} from './faculty-studio.mjs';
+import {validatePackage,duplicatedGuide} from './faculty-studio.mjs';
 import {validateActivityIds} from './activities.mjs';
 
 export const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && (() => {
@@ -54,6 +54,10 @@ export function suggest(section, date,scope=topics) {
   };
 }
 export function approve(section,plan,scope=topics) {
+  if(duplicatedGuide(plan.lessonPackage,plan.materials))throw Error('Private teaching notes or answers appear in student material. Edit the public fields before approving.');
+  return checkedPlan(section,plan,scope);
+}
+function checkedPlan(section,plan,scope) {
   const topicIds=new Set(scope.map(t=>t.id));
   if(!section.dates.includes(plan.date)||section.cancelled.includes(plan.date)||section.plans[plan.date]?.state==='completed') throw new Error('This session cannot be approved.');
   if (!plan.topicIds.length || new Set(plan.topicIds).size!==plan.topicIds.length || plan.topicIds.some(id=>!topicIds.has(id))) throw new Error('Select one or more valid, distinct syllabus topics.');
@@ -65,7 +69,7 @@ export function approve(section,plan,scope=topics) {
 }
 export function saveDraft(section,plan,scope=topics) {
   if(section.plans[plan.date]?.state==='approved') throw new Error('This session is already approved. Approve edits to replace it.');
-  const checked=approve(section,plan,scope);
+  const checked=checkedPlan(section,plan,scope);
   return {...checked,plans:{...checked.plans,[plan.date]:{...checked.plans[plan.date],state:'draft'}}};
 }
 export function discardDraft(section,date) {

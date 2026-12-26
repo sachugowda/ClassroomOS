@@ -131,6 +131,15 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.locator('#package-0-slides').fill('Public slide outline for ADT');
     await page.locator('#package-0-teachingNotes').fill('FACULTY_PRIVATE_GUIDE');
     await check('faculty-package');
+    await page.getByRole('button',{name:'Review draft slides'}).click();
+    const review=page.getByRole('dialog',{name:'Draft slide review'});
+    await review.getByText('Public slide outline for ADT').waitFor();
+    assert.ok(!(await review.innerText()).includes('FACULTY_PRIVATE_GUIDE'));
+    assert.ok(await review.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+    await check('draft-review');
+    await review.getByRole('button',{name:'Back to editing'}).click();
+    assert.equal(await page.locator('#package-0-teachingNotes').inputValue(),'FACULTY_PRIVATE_GUIDE');
+    assert.equal(await page.locator('button[data-action=download-slides]').count(),0);
     await page.getByText('Use your own AI assistant',{exact:true}).click();
     await page.getByRole('button',{name:'Prepare AI brief'}).click();
     assert.match(await page.locator('#ai-brief').inputValue(),/CSE-2004/);
@@ -191,6 +200,10 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.getByRole('button',{name:'Preview slides',exact:true}).click();
     await page.getByRole('button',{name:'Exit presentation'}).click();
     await page.locator('#package-0-slides').fill('UNSAVED_PRIVATE_WORKING_EDIT');
+    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-action=download-slides]').click()]);
+    const file=await require('node:fs/promises').readFile(await download.path(),'utf8');
+    assert.match(file,/Public slide outline for ADT/);
+    assert.doesNotMatch(file,/UNSAVED_PRIVATE_WORKING_EDIT|FACULTY_PRIVATE_GUIDE/);
     await page.getByRole('button',{name:'Present approved lesson'}).click();
     await page.getByText('Slide 1 /',{exact:false}).waitFor();
     await page.getByRole('button',{name:'Next',exact:true}).click();

@@ -1,7 +1,8 @@
+import {facultyAI} from './faculty-ai.mjs';
 import {accounts} from './accounts.mjs';
 import {json,body} from './live-api.mjs';
 const cookie='classroomos_pilot';
-export function pilot(db=accounts(),origin){
+export function pilot(db=accounts(),origin,ai=facultyAI(db)){
  return async function handle(req,res,path){
   const id=req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)??'';
 
@@ -32,6 +33,14 @@ export function pilot(db=accounts(),origin){
    if(user.role!=='faculty'){
     if(!api)return redirect('/live');
     json(res,403,{error:'Faculty access required.'});return true;
+   }
+   req.aiEnabled=ai.enabled;
+   if(path==='/api/faculty/draft'){
+    if(req.method!=='POST'){json(res,405,{error:'Method unavailable.'});return true;}
+    const input=await body(req,4096);
+    const actor=await db.identify(id);
+    if(actor?.name!==user.name||actor.role!=='faculty'){json(res,401,{error:'Sign in again.'});return true;}
+    json(res,200,await ai.generate(actor,input));return true;
    }
    if(path==='/api/workspace'){
     if(req.method==='GET')json(res,200,await db.loadWorkspace(user.name));

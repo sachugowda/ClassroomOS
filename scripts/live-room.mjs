@@ -17,7 +17,7 @@ export function buildLiveStages(contract){
   const title=string(item.title,200);
   const objective=string(item.objective,4000),slides=string(item.slides,4000),example=string(item.example,4000),activity=string(item.activity,4000),assignment=string(item.assignment,4000),exitTicket=string(item.exitTicket,4000);
   stages.push(stage('explain',title,[['Objective',objective],['Concept notes',slides],['Example',example],...(i===0&&resources?[['Faculty resources',resources]]:[])]));
-  stages.push(stage('practice',title,[['Activity',activity],['Practice',assignment]],activities.filter(a=>activityTopic(a,ids)===id)));
+  stages.push(stage('practice',title,[...(resources?[['Resources',resources]]:[]),['Activity',activity],['Practice',assignment]],activities.filter(a=>activityTopic(a,ids)===id)));
   // The exit ticket is not released until its independent stage.
   exitStages.push(stage('independent',title,[['Independent check',exitTicket]]));
  });

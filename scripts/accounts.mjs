@@ -13,6 +13,8 @@ export function accounts(path=dbPath(),now=Date.now){
    name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('faculty','student')),
    salt TEXT NOT NULL, verifier BLOB NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS single_faculty ON users(role) WHERE role='faculty';
+ CREATE TABLE IF NOT EXISTS ai_quota(
+   owner TEXT PRIMARY KEY REFERENCES users(name), used INTEGER NOT NULL CHECK(used>0));
  CREATE TABLE IF NOT EXISTS workspaces(
    owner TEXT PRIMARY KEY REFERENCES users(name), revision INTEGER NOT NULL, document TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS roster(
@@ -54,7 +56,9 @@ export function accounts(path=dbPath(),now=Date.now){
  },(owner,revision,document)=>revision===0
   ?sql('INSERT INTO workspaces VALUES(?,1,?) ON CONFLICT DO NOTHING RETURNING revision').get(owner,document)
   :sql('UPDATE workspaces SET document=?,revision=revision+1 WHERE owner=? AND revision=? RETURNING revision').get(document,owner,revision));
- return {...workspaces,create,login,identify,record,logout:id=>sql('DELETE FROM sessions WHERE id=?').run(digest(id)),
+ const reserveAI=(name,limit)=>Boolean(sql(`INSERT INTO ai_quota VALUES(?,1)
+  ON CONFLICT(owner) DO UPDATE SET used=used+1 WHERE used<? RETURNING used`).get(name,limit));
+ return {reserveAI,...workspaces,create,login,identify,record,logout:id=>sql('DELETE FROM sessions WHERE id=?').run(digest(id)),
   roster:()=>sql('SELECT name,section FROM roster ORDER BY section,name').all(),
   history:()=>sql('SELECT day,section,step,topic,name,status,updated FROM reports ORDER BY updated DESC LIMIT 100').all(),
   close:()=>db.close()};

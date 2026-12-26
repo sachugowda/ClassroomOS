@@ -16,6 +16,18 @@ Today shows the next eligible session, saved lesson sequence, later dates and co
  
 The workspace uses CSS and a checked-in subset of Tailwind utilities. Run `npm run build:css` to regenerate them after changing utility classes (requires npm registry access). The browser workflow builds the utilities before exercising the UI. No frontend framework or network dependency at runtime.
 
+## Faculty Teaching Studio · 4B
+
+In Session Studio, select one or two topics and choose mixed devices, paper or Python. **Build lesson package** works without a provider. Some topics have worked examples and others provide scaffolds to complete. Edit each example, activity, assignment and exit ticket. Use **Review draft slides** before approval. Check every public field for answers or private content. The duplicate check catches complete normalized guide entries of at least 16 characters and can miss excerpts or paraphrases.
+
+After approval, download the public slides as a standalone HTML file for offline use. Interactive demos appear as labels in the file. Use the app projector for interactive practice.
+
+### Optional OpenAI drafting for the authenticated CSE-2004 pilot
+
+Keep disabled for free rehearsals. Before enabling on PostgreSQL, apply [the quota migration](supabase/migrations/20261226000300_faculty_ai_quota.sql). SQLite creates its table on startup. Configure both `CLASSROOM_OPENAI_KEY` and `CLASSROOM_AI_MAX_CALLS` (integer 1–100) only on the server and restart. Never put keys in lesson content, the browser or Git.
+
+Faculty must confirm each request. The server sends predefined topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
+
 ## PostgreSQL and hosted rehearsal
 See [cloud pilot setup](docs/CLOUD-PILOT.md) for the opt-in Railway and Supabase configuration. Run `npm run cohort -- 52157` for a local 90-client rehearsal. Use synthetic accounts only.
 
@@ -32,7 +44,7 @@ Run bootstrap only once per database. Save the generated teacher login privately
 
 In the faculty profile, approve a DSA lesson package in Session Studio, launch the live room and share its code. Only the matching section can join. Release practice and submit a learner report. Open Roster to review the latest report per step. Restarting the server clears rooms but keeps accounts, section assignments and reports. The roster shows the 100 most recently updated entries. This pilot supports one faculty account and one DSA section per student. Planning is stored per faculty account in the pilot database. Custom courses remain available for planning only.
 
-The default database is `data/private/pilot.sqlite` (ignored by Git). To start a separate test database, use a different CLASSROOM_DB path outside public source folders for both commands. No password recovery, institutional identity, real-student deployment, campus network access, or retention automation yet. No AI calls. The faculty can see initial synthetic credentials. Do not reuse these passwords.
+The default database is `data/private/pilot.sqlite` (ignored by Git). To start a separate test database, use a different CLASSROOM_DB path outside public source folders for both commands. No password recovery, institutional identity, real-student deployment, campus network access, or retention automation yet. AI drafting is off by default. The faculty can see initial synthetic credentials. Do not reuse these passwords.
 
 ## Anonymous demo (v0.7 workflow)
 
