@@ -1,8 +1,10 @@
+import {assistant} from './assistant.mjs';
 import {facultyAI} from './faculty-ai.mjs';
 import {accounts} from './accounts.mjs';
 import {json,body} from './live-api.mjs';
 const cookie='classroomos_pilot';
 export function pilot(db=accounts(),origin,ai=facultyAI(db)){
+ const bridge=assistant(db);
  return async function handle(req,res,path){
   const id=req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)??'';
 
@@ -10,13 +12,18 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
   const api=path.startsWith('/api/');
   const redirect=destination=>{res.writeHead(303,{Location:destination,'Cache-Control':'no-store'});res.end();return true;};
   try{
+   const site=origin??'http://'+req.headers.host;
+   if(path==='/authorize'&&req.method==='GET')return false;
+   if(['/mcp','/oauth/token','/oauth/register','/.well-known/oauth-authorization-server','/.well-known/oauth-protected-resource/mcp','/.well-known/oauth-protected-resource'].includes(path)){
+    await bridge.external(req,res,path,site);return true;
+   }
    if(req.method==='POST'&&req.headers.origin!==(origin??'http://'+req.headers.host)){
     json(res,403,{error:'Use the pilot sign-in page.'});return true;
    }
    if(path==='/api/login'&&req.method==='POST'){
     const input=await body(req);
     const result=await db.login(input.name,input.password);
-    await db.logout(id);setCookie(result.id);json(res,200,{role:result.role});return true;
+    bridge.revoke(id);await db.logout(id);setCookie(result.id);json(res,200,{role:result.role});return true;
    }
    if(path==='/login'||path.startsWith('/src/'))return false;
    const user=await db.identify(id);
@@ -25,7 +32,7 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
     json(res,401,{error:'Sign in to the pilot.'});return true;
    }
    if(path==='/api/logout'&&req.method==='POST'){
-    await db.logout(id);setCookie('');json(res,200,{});return true;
+    bridge.revoke(id);await db.logout(id);setCookie('');json(res,200,{});return true;
    }
    req.actor=user;
    req.pilot=db;
@@ -34,6 +41,9 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
    if(user.role!=='faculty'){
     if(!api)return redirect('/live');
     json(res,403,{error:'Faculty access required.'});return true;
+   }
+   if(path==='/api/assistant'||path==='/api/assistant/authorize'){
+    await bridge.faculty(req,res,path,id,site);return true;
    }
    req.aiEnabled=ai.enabled;
    if(path==='/api/faculty/draft'){

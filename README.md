@@ -28,6 +28,19 @@ Keep disabled for free rehearsals. Before enabling on PostgreSQL, apply [the quo
 
 Faculty must confirm each request. The server sends predefined topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
 
+## One-lesson assistant connector · 4D pilot
+
+The authenticated DSA pilot exposes a remote MCP endpoint at `/mcp`. Use a single server replica and a public HTTPS origin for hosted assistants. The local demo has no connector. No provider key is required for this workflow. Assistant plan availability, tool permissions and usage limits still apply.
+
+1. In Session Studio select one or two topics, choose classroom resources and open **Connect an AI assistant (MCP)**. Select **Share lesson brief**. This replaces any previous exchange in this sign-in.
+2. In a compatible assistant, add the displayed URL as a Streamable HTTP MCP server with OAuth. Use the same browser profile to review the provider and lesson. Only approve a connection you initiated. Never paste passwords or tokens into chat.
+3. Ask the assistant to “Call get_lesson_brief, design a hands-on activity for each topic, then submit the complete package with propose_lesson.” If a tool is unavailable, use the manual brief and JSON import in the same studio.
+4. Return to the same section, date and settings and select **Check for draft**. Confirm loading, inspect all public and private fields, and edit before saving. Approval remains a separate faculty action. **Stop sharing** removes the pending copy without changing editor content.
+
+The assistant receives predefined CSE-2004 topics and titles, course, duration, language, classroom format, pedagogy and guidance. It receives no section, date, calendar, notes, free-text preferences, student data or existing lessons. Responses are untrusted. Only one matching proposal is accepted per connection. Replacing a brief, signing out, stopping sharing, restarting the server or reaching 30 minutes ends access. No refresh token is issued. Reauthorize for the next brief. Revocation cannot erase content already sent to another service.
+
+This pilot accepts public clients with authorization code and S256 PKCE. Registration maps a single allowlisted callback to a fixed public client ID. Supported pairs are `classroomos-claude` with `https://claude.ai/api/mcp/auth_callback` and `classroomos-chatgpt` with `https://chatgpt.com/connector_platform_oauth_redirect`. Alternate callbacks and secret-based clients are unsupported. The endpoint implements JSON responses over HTTP POST only. Local SDK and browser simulations do not establish compatibility with every hosted plan. Test with synthetic lessons before institutional use.
+
 ## Editable PowerPoint and visual walkthroughs · 4C
 
 Run `npm ci` before starting the server. After approval choose **Download PowerPoint** in Session Studio. The browser uses the locally served PptxGenJS 4.0.1 bundle with JSZip under their MIT licenses. No slide content is sent to a conversion service. Only the last approved public lesson is exported. Long decks over 200 slides require shortening or HTML export. Check line wrapping and fonts before presenting. Guided demos are labels in both downloads.

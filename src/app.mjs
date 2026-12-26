@@ -1,3 +1,4 @@
+import {assistantPanel,exchange} from './assistant-link.mjs';
 import {downloadPowerPoint} from './powerpoint.mjs';
 import {diagramHtml,formats,resourceControls,generateDraft,reviewDraft,downloadSlides} from './lesson-resources.mjs';
 import {accountWorkspace} from './workspace-sync.mjs';
@@ -79,6 +80,7 @@ function packageStudio(plan,disabled){
  return '<section class="card studio-package"><div class="studio-heading"><div><h2>Faculty teaching studio</h2><p class="muted-text">Prepare a topic-by-topic lesson: explain, explore, build and assess.</p></div><span class="badge">'+(pkg?(pkg.source==='faculty-import'?'Faculty import':pkg.source==='openai-draft'?'OpenAI draft':'Local template'):'Not prepared')+'</span></div>'+
  resourceControls(plan.resourceFormat??'mixed',enabled,disabled,activeCourse===DSA_ID)+
  '<div class="actions"><button type="button" class="primary" data-action="build-package"'+disabled+'>Build lesson package</button>'+(pkg?'<button type="button" class="secondary" data-action="review-draft"'+disabled+'>Review draft slides</button><button type="button" class="secondary" data-action="remove-package"'+disabled+'>Remove package</button>':'')+'</div>'+
+ (remote&&activeCourse===DSA_ID?assistantPanel(disabled):'')+
  '<details class="studio-details"><summary>Use your own AI assistant</summary><p class="small">Only course scope, teaching preferences, classroom setup, language and duration are included in the brief. Review it before copying; do not include confidential data. Import replaces the current package and proposes new timing.</p><button type="button" class="secondary" data-action="export-brief"'+disabled+'>Prepare AI brief</button><label for="ai-brief">Copyable brief</label><textarea id="ai-brief" readonly placeholder="Prepare a brief to see it here."></textarea><label for="ai-response">Paste JSON response</label><textarea id="ai-response" maxlength="300000" placeholder="Paste the JSON object here"'+disabled+'></textarea><button type="button" class="secondary" data-action="import-package"'+disabled+'>Import lesson package</button></details>'+
  (pkg?'<p class="small">Review every field before approval. Faculty-only notes and expected evidence are excluded from Student preview. '+(remote?'They stay in the faculty workspace.':'They are stored locally in this browser.')+'</p>'+pkg.items.map((item,i)=>'<details class="studio-details topic-package" '+(i===0?'open':'')+'><summary>'+esc(topicName(item.topicId))+'</summary><div class="package-fields">'+ARTIFACT_FIELDS.map(f=>'<label for="package-'+i+'-'+f+'">'+esc(FIELD_LABELS[f])+(PRIVATE_FIELDS.includes(f)?' <span class="private-label">Faculty only</span>':'')+'</label><textarea id="package-'+i+'-'+f+'" maxlength="4000" rows="3" required'+disabled+'>'+esc(item[f])+'</textarea>').join('')+'</div></details>').join(''):'<p class="small">Select your topics above, then build a draft. Nothing is shared until you approve the session.</p>')+'</section>';
 }
@@ -282,6 +284,18 @@ $('screen').addEventListener('click',async e=>{
    const generated=generateDates({start:$('term-start').value,end:$('term-end').value,weekdays:[...document.querySelectorAll('[name=weekday]:checked')].map(x=>Number(x.value)),excluded:$('excluded').value.split(/\r?\n/)});
    $('dates').value=[...new Set([...$('dates').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...generated])].sort().join('\n');
    msg('Generated '+generated.length+' teaching dates. Review the date list and save.');
+ }
+ if(action.startsWith('assistant-')&&remote&&activeCourse===DSA_ID){
+   const read=()=>readSessionPlan(new FormData($('session-form')));
+   const settings=plan=>({ids:plan.topicIds,section,date,duration:data().duration,language:plan.language,
+    format:plan.resourceFormat,pedagogy:profile().pedagogy,autonomy:profile().autonomy});
+   const initial=settings(read());
+   const pkg=await exchange(action.slice(10),initial);
+   if(!pkg||!b.isConnected)return;
+   const plan=read();
+   if(JSON.stringify(initial)!==JSON.stringify(settings(plan)))throw Error('The lesson changed. Check again with the original settings.');
+   draft={...plan,lessonPackage:pkg,phases:lessonAgenda(plan.topicIds,topics(),data().duration)};
+   render();msg('Assistant proposal loaded into the editor. Review all fields before saving or approving.');return;
  }
  if(['ai-draft','build-package','import-package','remove-package','export-brief'].includes(action)){
    if(!draft||draft.state==='completed')throw new Error('This session is not editable.');
