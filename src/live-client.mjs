@@ -13,7 +13,12 @@ export async function launchLive(contract){
  sessionStorage.setItem(HOST_KEY,existing??'');
  if(existing){
   let current;try{current=await request('state',{token:existing});}catch(err){if(err.status!==401)throw err;}
-  if(current&&current.role==='faculty'&&current.status!=='ended'){location.assign('/live?role=faculty');return;}
+  if(current&&current.role==='faculty'&&current.status!=='ended'){
+   if(current.course!==contract.courseId||current.section!==contract.sectionId||current.date!==contract.date){
+    if(!confirm('Section '+current.section+' on '+current.date+' already has an open room in this tab. Return to it to end that class first?'))return;
+   }
+   location.assign('/live?role=faculty');return;
+  }
  }
  const result=await request('create',{body:{contract}});
  sessionStorage.setItem(HOST_KEY,result.token);

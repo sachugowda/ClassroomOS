@@ -74,8 +74,13 @@ export function createLiveRooms({now=Date.now,maxRooms=16,ttlMs=4*60*60*1000,max
   if(r.status!=='active'||revision!==r.revision||index!==r.index||!['practice','independent'].includes(r.stages[r.index]?.kind))fail('This activity is not accepting reports. Refresh and try again.',409);
   if(!statuses.includes(status))fail('Choose a supported progress report.');
   const student=r.students.get(key);
-  save?.(r.id,{date:r.date,section:r.section,index,current:r.stages[index],label:student.label,progress:status});
-  student.progress.set(index,status);return snapshot(key);
+  if(student.saving)fail('Previous report still saving. Please retry.',409);
+  const saved=save?.(r.id,{date:r.date,section:r.section,index,current:r.stages[index],label:student.label,progress:status});
+  const commit=()=>{student.progress.set(index,status);return snapshot(key);};
+  if(!saved?.then)return commit();
+  student.saving=true;
+  return saved.then(commit,()=>fail('Report could not be saved. Retry.',503))
+   .finally(()=>{student.saving=false;});
  }
  function authorize(key,actor){
   const {r,c}=auth(key);

@@ -75,3 +75,40 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  assert.equal(roster.reports[0].name,a.name);assert.equal(roster.reports[0].status,'finished');
  assert.ok(!JSON.stringify(roster).includes(a.password));
 });
+
+test('sign-in burst guard limits one name without locking out other learners',async t=>{
+ let time=0;
+ const db=accounts(':memory:',()=>time);t.after(()=>db.close());
+ const a=await db.create('learner_a','student','A'),b=await db.create('learner_b','student','A');
+ for(let i=0;i<6;i++)await assert.rejects(db.login(a.name,'invalid'),{status:401});
+ await assert.rejects(db.login(a.name,a.password),{status:429});
+ assert.equal((await db.login(b.name,b.password)).role,'student');
+ time=60001;
+ assert.equal((await db.login(a.name,a.password)).role,'student');
+});
+
+test('hosted mode requires an exact HTTPS origin and authenticated database TLS',async()=>{
+ const {connection,cloudOrigin}=await import('../scripts/postgres.mjs');
+ assert.throws(()=>cloudOrigin('http://example.org'));
+ assert.throws(()=>cloudOrigin('https://example.org/path'));
+ assert.equal(cloudOrigin('https://example.org').host,'example.org');
+ const options=url=>connection({CLASSROOM_DATABASE_URL:url},true);
+ assert.throws(()=>options('postgres://localhost/test'));
+ assert.throws(()=>options('postgres://example.org/test?sslmode=disable'));
+ assert.equal(options('postgres://example.org/test').ssl.rejectUnauthorized,true);
+});
+
+test('hosted sign-in rejects other origins and marks cookies secure',async()=>{
+ const {pilot}=await import('../scripts/pilot.mjs');
+ const {Readable}=await import('node:stream');
+ const handler=pilot({login:async()=>({id:'fake',role:'student'}),logout(){}},'https://school.example');
+ async function login(origin){
+  const req=Readable.from([Buffer.from('{}')]);
+  req.headers={origin,'content-type':'application/json'};req.method='POST';
+  const res={setHeader(k,v){this[k]=v;},writeHead(status){this.status=status;},end(){}};
+  await handler(req,res,'/api/login');return res;
+ }
+ assert.equal((await login('https://other.example')).status,403);
+ const res=await login('https://school.example');
+ assert.equal(res.status,200);assert.match(res['Set-Cookie'],/HttpOnly; SameSite=Strict; Secure;/);
+});

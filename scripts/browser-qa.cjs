@@ -216,6 +216,9 @@ async function scenario(browser,name,viewport,teacher=null){
       await learner.getByText('Prediction matches.',{exact:true}).waitFor();
       await learner.getByRole('button',{name:'I need help'}).click();
       await page.locator('.live-roster').getByText('Needs help',{exact:true}).waitFor();
+      const help=learner.getByRole('button',{name:'I need help'});
+      await Promise.all([learner.waitForResponse(r=>r.url().endsWith('/api/live/progress')),help.click()]);
+      await learner.locator('button[data-live=help]:enabled').waitFor();
       await check('live-faculty-help');
       await page.getByRole('button',{name:'Projector',exact:true}).click();
       await page.locator('#projection[open]').waitFor();

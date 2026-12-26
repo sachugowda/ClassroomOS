@@ -54,3 +54,34 @@ test('30 concurrent synthetic HTTP learners: join, release, reports, pause, reco
  await control('advance',4);assert.ok((await Promise.all(students.map(get))).every(s=>s.current.kind==='explain'&&s.progress==='not-reported'));
  await control('end',5);assert.ok((await Promise.all(students.map(get))).every(s=>s.current===null));await call('join',{code:h.code},null,404);
 });
+
+test('asynchronous report persistence keeps prior status on failure and rejects overlapping writes',async()=>{
+ const rooms=createLiveRooms(),host=rooms.create(fixture()),user=rooms.join(host.code);
+ rooms.control(host.token,'start',0);
+ rooms.control(host.token,'advance',1);
+ const post=save=>rooms.progress(user.token,'help',2,1,save);
+ const pending=post(()=>Promise.reject(Error('private DB detail')));
+ assert.throws(()=>post(),{status:409});
+ await assert.rejects(pending,{status:503,message:'Report could not be saved. Retry.'});
+ assert.equal(rooms.snapshot(user.token).progress,'not-reported');
+ await post(async()=>{});
+ assert.equal(rooms.snapshot(user.token).progress,'help');
+});
+
+test('opening another section asks before returning to an existing room',async t=>{
+ const {launchLive}=await import('../src/live-client.mjs');
+ const previous={};
+ for(const k of ['fetch','location','sessionStorage','confirm'])previous[k]=Object.getOwnPropertyDescriptor(globalThis,k);
+ t.after(()=>{for(const [k,d] of Object.entries(previous)){
+  if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];
+ }});
+ let visits=0,asked=0;
+ Object.assign(globalThis,{
+  sessionStorage:{getItem:()=>'room',setItem(){}},
+  fetch:async()=>Response.json({section:'A',course:'cse-2004',date,role:'faculty',status:'active'}),
+  location:{assign(){visits++;}},confirm:()=>{asked++;return false;}
+ });
+ await launchLive({...fixture(),sectionId:'B'});
+ assert.equal(asked,1);assert.equal(visits,0);
+ await launchLive(fixture());assert.equal(visits,1);assert.equal(asked,1);
+});
