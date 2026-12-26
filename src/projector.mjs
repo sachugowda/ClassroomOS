@@ -1,3 +1,4 @@
+import {conceptDiagram} from './faculty-studio.mjs';
 import {activityTopic} from './activities.mjs';
 // Project only approved public learner-contract fields; never pass faculty-only package fields here.
 function chunks(text,max=340){
@@ -28,6 +29,8 @@ export function presentationSlides(contract,scope){
  for(const item of contract.lessonItems){
   add(item,'Learning objective',item.objective);
   add(item,'Concept notes',item.slides);
+  const diagram=conceptDiagram(item);
+  if(diagram)slides.push({kind:'text',topicId:item.topicId,title:title(item.topicId),label:'Visual walkthrough',...diagram});
   add(item,'Worked example',item.example);
   if(contract.materials?.length)add(item,'Resources',contract.materials.join('\n'));
   add(item,'Class activity',item.activity);

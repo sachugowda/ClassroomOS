@@ -30,6 +30,13 @@ const server=createServer(async(req,res)=>{
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
     const pages={'/':'index.html','/live':'live.html',...(pilot?{'/login':'login.html','/roster':'roster.html'}:{})};
     if(!Object.hasOwn(pages,pathname)&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
+    if(pathname==='/src/pptxgen.bundle.mjs'){
+      // Serve just the browser bundle and the bundled libraries' MIT notices.
+      const [bundle,pptx,zip]=await Promise.all(['pptxgenjs/dist/pptxgen.bundle.js',
+        'pptxgenjs/LICENSE','jszip/LICENSE.markdown'].map(file=>readFile(resolve(root,'node_modules',file),'utf8')));
+      res.writeHead(200,{'Content-Type':types['.mjs'],'X-Content-Type-Options':'nosniff'});
+      res.end('/*!\n'+pptx+'\n'+zip.split('GPL version 3')[0]+'\n*/\n'+bundle);return;
+    }
     const path=resolve(root,pages[pathname]??'.'+pathname);
     if((pathname.startsWith('/src/')&&!path.startsWith(resolve(root,'src')+sep))||!path.startsWith(resolve(root)+sep)||!types[extname(path)]){res.writeHead(404);res.end('Not found');return;}
     if(!(await stat(path)).isFile()) throw new Error('Not found');

@@ -1,4 +1,5 @@
-import {formats,resourceControls,generateDraft,reviewDraft,downloadSlides} from './lesson-resources.mjs';
+import {downloadPowerPoint} from './powerpoint.mjs';
+import {diagramHtml,formats,resourceControls,generateDraft,reviewDraft,downloadSlides} from './lesson-resources.mjs';
 import {accountWorkspace} from './workspace-sync.mjs';
 import {todayPage,icon} from './workspace.mjs';
 import {launchLive} from './live-client.mjs';
@@ -114,7 +115,7 @@ function session(){
    }
  }
  const disabled=draft.state==='completed'?' disabled':'';
- return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
+ return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
  reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
  (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
@@ -145,7 +146,7 @@ function projector(){
  slideIndex=Math.max(0,Math.min(slideIndex,slides.length-1));
  const slide=slides[slideIndex];
  return '<section class="projector-card'+(slide.kind==='activity'?' demo-slide':'')+'"><div class="projector-top"><span>'+esc(course().code)+' · Section '+esc(section)+' · '+esc(date)+'</span><button class="secondary" data-action="exit-projector">Exit presentation</button></div><div class="slide-stage"><span class="slide-label">'+esc(slide.label)+'</span><h2 tabindex="-1" id="slide-content">'+esc(slide.title)+'</h2>'+
- (slide.kind==='activity'?activityPanel(stateFor(slide.activityId)):'<p class="slide-body multiline">'+esc(slide.body)+'</p>')+'</div><div class="projector-controls"><button class="secondary" data-action="slide-prev"'+(slideIndex===0?' disabled':'')+'>Previous</button><span role="status">Slide '+(slideIndex+1)+' / '+slides.length+'</span><button class="primary" data-action="slide-next"'+(slideIndex===slides.length-1?' disabled':'')+'>Next</button></div><p class="small projector-hint">Local presentation only · Use arrow keys or buttons · Esc to return · No student synchronization.</p></section>';
+ (slide.kind==='activity'?activityPanel(stateFor(slide.activityId)):diagramHtml(slide)+'<p class="slide-body multiline">'+esc(slide.body)+'</p>')+'</div><div class="projector-controls"><button class="secondary" data-action="slide-prev"'+(slideIndex===0?' disabled':'')+'>Previous</button><span role="status">Slide '+(slideIndex+1)+' / '+slides.length+'</span><button class="primary" data-action="slide-next"'+(slideIndex===slides.length-1?' disabled':'')+'>Next</button></div><p class="small projector-hint">Local presentation only · Use arrow keys or buttons · Esc to return · No student synchronization.</p></section>';
 }
 function selectOptions(options,selected){return options.map(([id,label])=>'<option value="'+esc(id)+'"'+(selected===id?' selected':'')+'>'+esc(label)+'</option>').join('');}
 function profileFields(p,prefix,creating=false){
@@ -212,6 +213,12 @@ $('screen').addEventListener('click',async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  try{
  const action=b.dataset.action;
+ if(action==='download-pptx'){
+   const button=document.querySelector('[data-action="download-pptx"]');
+   button.disabled=true;
+   try{await downloadPowerPoint(contractFor(date),topics());}finally{button.disabled=false;}
+   return;
+ }
  if(action==='download-slides'){downloadSlides(contractFor(date),topics());return;}
  if(action==='review-draft'){reviewDraft(readSessionPlan(new FormData($('session-form'))),topics());return;}
  if(action==='reuse'){

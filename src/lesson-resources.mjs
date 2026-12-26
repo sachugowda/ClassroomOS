@@ -32,7 +32,11 @@ export async function generateDraft(plan,scope,profile,duration){
  }finally{layout.inert=false;status.textContent='';}
 }
 
-function slideText(slide){
+export function diagramHtml(slide){
+ return slide.cards?'<div class="concept-diagram">'+slide.cards.map(([name,value])=>
+  '<div><strong>'+esc(name)+'</strong><br>'+esc(value)+'</div>').join('')+'</div>':'';
+}
+export function slideText(slide){
  return slide.kind==='activity'?'Guided demonstration · '+ACTIVITY_CATALOG.find(a=>a.id===slide.activityId)?.title:slide.body;
 }
 function publicSlides(plan,scope){
@@ -48,7 +52,7 @@ export function reviewDraft(plan,scope){
  dialog.setAttribute('aria-label','Draft slide review');
  dialog.innerHTML='<form method="dialog"><strong>Draft slides · '+slides.length+'</strong><button class="secondary">Back to editing</button></form>'+
   '<p class="small">Check the examples, resources and exit questions for mistakes or answers. This preview does not publish your work.</p>'+
-  slides.map((s,i)=>'<section><span class="small">'+(i+1)+' · '+esc(s.label)+'</span><h3>'+esc(s.title)+'</h3><p class="multiline">'+esc(slideText(s))+'</p></section>').join('');
+  slides.map((s,i)=>'<section><span class="small">'+(i+1)+' · '+esc(s.label)+'</span><h3>'+esc(s.title)+'</h3>'+diagramHtml(s)+'<p class="multiline">'+esc(slideText(s))+'</p></section>').join('');
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.append(dialog);dialog.showModal();
 }
@@ -57,8 +61,8 @@ export function slideFile(contract,scope){
  if(!contract?.lessonItems?.length)throw Error('Approve the lesson before downloading.');
  const slides=presentationSlides(contract,scope);
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
- '<title>ClassroomOS · '+esc(contract.date)+'</title><style>*{box-sizing:border-box}body{margin:0;color:#202236;font:clamp(18px,2.4vw,42px)/1.45 system-ui}section{min-height:100vh;padding:7vw;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;border-top:6px solid #5145cd}small{color:#5145cd;font-weight:600}h1{font-size:1.36em;line-height:1.16}p{white-space:pre-wrap;margin:0}@page{size:landscape;margin:14mm}@media print{body{font-size:18pt}section{min-height:0;break-before:page;padding:10mm}section:first-child{break-before:auto}}</style><body>'+
- slides.map((s,i)=>'<section><small>'+esc(s.label)+' · '+(i+1)+' / '+slides.length+'</small><h1>'+esc(s.title)+'</h1><p>'+esc(slideText(s))+'</p></section>').join('')+'</body></html>';
+ '<title>ClassroomOS · '+esc(contract.date)+'</title><style>*{box-sizing:border-box}body{margin:0;color:#202236;font:clamp(18px,2.4vw,42px)/1.45 system-ui}section{min-height:100vh;padding:7vw;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;border-top:6px solid #5145cd}small{color:#5145cd;font-weight:600}h1{font-size:1.36em;line-height:1.16}p{white-space:pre-wrap;margin:0}.concept-diagram{display:flex;flex-wrap:wrap;gap:1em;margin:1em 0;width:100%}.concept-diagram>div{flex:1 1 9em;border:1px solid #dad7fa;background:#f2f1ff;padding:1em;border-radius:12px;text-align:center;color:#1d2136}.concept-diagram strong{color:#5145cd}@page{size:landscape;margin:14mm}@media print{body{font-size:18pt}section{min-height:0;break-before:page;padding:10mm}section:first-child{break-before:auto}}</style><body>'+
+ slides.map((s,i)=>'<section><small>'+esc(s.label)+' · '+(i+1)+' / '+slides.length+'</small><h1>'+esc(s.title)+'</h1>'+diagramHtml(s)+'<p>'+esc(slideText(s))+'</p></section>').join('')+'</body></html>';
 }
 export function downloadSlides(contract,scope){
  const file=slideFile(contract,scope);
