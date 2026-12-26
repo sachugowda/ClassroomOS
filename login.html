@@ -1,10 +1,52 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in · ClassroomOS</title><link rel="stylesheet" href="/src/styles.css"></head>
-<body><header class="top"><div class="brand"><span class="mark">C</span>ClassroomOS</div><span class="mode">Local pilot</span></header>
-<main class="login-main"><p class="eyebrow">CSE-2004 · DSA</p><h1>Sign in to class</h1>
-<form id="login-form" class="card"><label for="name">Username</label><input id="name" type="text" autocomplete="username" required maxlength="32">
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="128">
-<p id="account-error" role="alert"></p><button class="primary">Sign in</button></form>
-<p class="small">Use a synthetic pilot account. Students receive credentials from faculty. Use separate browser profiles for different accounts.</p></main>
-<script type="module" src="/src/account.mjs"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · ClassroomOS</title>
+<link rel="stylesheet" href="/src/login.css">
+</head>
+<body>
+<header>
+ <div class="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg>ClassroomOS</div>
+ <span class="mode">Local pilot</span>
+</header>
+<main>
+ <section aria-labelledby="welcome">
+  <p class="course">CSE-2004 · DSA</p>
+  <h1 id="welcome">Sign in to class</h1>
+  <p>Faculty and students sign in here. Your account opens the right workspace.</p>
+  <form id="login-form" method="post">
+   <label for="name">Username</label>
+   <input id="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32">
+   <label for="password">Password</label>
+   <div class="password">
+    <input id="password" type="password" autocomplete="current-password" required maxlength="128">
+    <button id="reveal" type="button" aria-label="Show password" aria-controls="password">Show</button>
+   </div>
+   <p id="account-error" role="alert"></p>
+   <button id="login-submit" type="submit">Sign in</button>
+  </form>
+  <details><summary>Need help signing in?</summary>
+    <p>Students receive a username and password from their instructor. Enter the room code after signing in.</p>
+    <p>Faculty use the account created during pilot setup. To test both roles, open a private window for the second account.</p>
+  </details>
+ </section>
+ <figure>
+  <figcaption>Binary search tree</figcaption>
+  <svg role="img" aria-label="Search path from 8 to 4 to 6 in a binary search tree" viewBox="0 0 420 260">
+   <g stroke="#c8cada" stroke-width="2" fill="none"><path d="M210 34 310 130 360 226M310 130 260 226M110 130 60 226"/><path stroke="#514acb" stroke-width="3" d="M210 34 110 130 160 226"/></g>
+   <g fill="white" stroke="#c8cada" stroke-width="2"><circle cx="310" cy="130" r="27"/><circle cx="60" cy="226" r="27"/><circle cx="260" cy="226" r="27"/><circle cx="360" cy="226" r="27"/></g>
+   <text x="310" y="137">12</text><text x="60" y="233">2</text><text x="260" y="233">10</text><text x="360" y="233">14</text>
+   <circle cx="160" cy="226" r="34" fill="#dedbff"/>
+   <g class="path"><circle cx="210" cy="34" r="27"/><circle cx="110" cy="130" r="27"/><circle cx="160" cy="226" r="27"/>
+   <text x="210" y="41">8</text><text x="110" y="137">4</text><text x="160" y="233">6</text></g>
+  </svg>
+  <strong>Find 6 in three comparisons</strong>
+  <p>Start at 8. Go left to 4, then right to 6.</p>
+ </figure>
+</main>
+<footer>Use test accounts only during this pilot.</footer>
+<script type="module" src="/src/account.mjs"></script>
+</body>
+</html>

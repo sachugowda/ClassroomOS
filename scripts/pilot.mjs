@@ -29,6 +29,7 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
    }
    req.actor=user;
    req.pilot=db;
+   if(path==='/live'&&user.role==='student'&&new URL(req.url,'http://localhost').searchParams.get('role')==='faculty')return redirect('/live');
    if(path==='/live'||path.startsWith('/api/live/'))return false;
    if(user.role!=='faculty'){
     if(!api)return redirect('/live');
