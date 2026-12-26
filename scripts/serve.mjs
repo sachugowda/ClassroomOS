@@ -25,10 +25,11 @@ const server=createServer(async(req,res)=>{
       if(req.headers.host!==origin.host){res.writeHead(403);res.end();return;}
       res.setHeader('Strict-Transport-Security','max-age=86400');
     }else if(!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(req.headers.host??'')){res.writeHead(403);res.end('Loopback only');return;}
+    if(pathname==='/authorize')res.setHeader('Referrer-Policy','no-referrer');
     if(pilot&&await pilot(req,res,pathname))return;
     if(pathname.startsWith('/api/live/')){await liveApi(req,res,pathname);return;}
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
-    const pages={'/':'index.html','/live':'live.html',...(pilot?{'/login':'login.html','/roster':'roster.html'}:{})};
+    const pages={'/':'index.html','/live':'live.html',...(pilot?{'/authorize':'authorize.html','/login':'login.html','/roster':'roster.html'}:{})};
     if(!Object.hasOwn(pages,pathname)&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
     if(pathname==='/src/pptxgen.bundle.mjs'){
       // Serve just the browser bundle and the bundled libraries' MIT notices.

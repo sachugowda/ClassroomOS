@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review assistant access · ClassroomOS</title><link rel="stylesheet" href="/src/login.css">
+</head>
+<body><header><div class="brand">ClassroomOS</div><span class="mode">Faculty pilot</span></header>
+<main><section>
+<p class="course">One lesson only</p><h1>Review assistant access</h1>
+<p id="consent-status" role="status">Checking the shared lesson…</p>
+<div id="permission" hidden>
+<p id="lesson-label"></p>
+<p>The assistant can read this lesson brief and send one proposal. It cannot see your roster or private notes, change a saved plan or publish anything.</p>
+<p>Continue only if you started this connection in your own assistant account.</p>
+<button type="submit" id="allow">Allow access</button>
+</div>
+<a href="/" id="cancel">Return to ClassroomOS without connecting</a>
+</section></main>
+<script type="module" src="/src/consent.mjs"></script></body></html>
