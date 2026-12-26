@@ -10,12 +10,14 @@ function checkSections(sections,scope){
   const s=sections[key];
   check(strings(s.dates)&&s.dates.every(validDate)&&strings(s.cancelled)&&s.cancelled.every(d=>s.dates.includes(d)));
   check(object(s.coverage)&&object(s.plans)&&strings(s.materials)&&typeof s.language==='string');
+  check(Object.values(s.coverage).every(v=>['pending','partial','complete'].includes(v)));
   check(Number.isInteger(s.duration)&&s.duration>=30&&s.duration<=120);
+  const dates=new Set(s.dates);
   for(const [date,p] of Object.entries(s.plans)){
-   check(validDate(date)&&date===p.date&&['approved','draft','completed'].includes(p.state));
+   check(dates.has(date)&&date===p.date&&['approved','draft','completed'].includes(p.state));
    check(strings(p.materials)&&object(p.rules)&&p.phases.length>0&&p.phases.every(x=>typeof x.name==='string'));
    // Validate even historical plans without attempting an actual approval.
-   approve({...s,cancelled:[],plans:{}},p,scope);
+   approve({...s,dates:[date],cancelled:[],plans:{}},p,scope);
   }
  }
 }
@@ -30,6 +32,12 @@ export function validateWorkspace(input){
   for(const [id,record] of Object.entries(courses)){
    check(/^[a-z0-9-]{1,30}$/.test(id)&&id===record.id&&id!==DSA_ID);
    validateProfile(record.profile);
+   const {source,code,title}=record.course;
+   check(typeof title==='string'&&typeof code==='string'&&code.toLowerCase().replace(/ +/g,'-')===id);
+   if(source){
+    const link=new URL(source);
+    check(link.protocol==='https:'&&!link.username&&!link.password);
+   }
    const scope=allTopics(record.course);
    check(scope.length&&scope.every(t=>/^custom-topic-\d+$/.test(t.id)&&typeof t.title==='string'&&Number.isInteger(t.minutes)));
    checkSections(record.sections,scope);

@@ -413,11 +413,11 @@ async function scenario(browser,name,viewport,teacher=null){
 
     const {accounts}=await import('./accounts.mjs');
     for(const [device,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}]]){
-    const file=path.join(dir,device+'.sqlite');
-    const db=accounts(file);
-    const teacher=await db.create('teacher','faculty');db.close();
-    pilot=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{cwd:root,env:{...process.env,PORT:'3200',CLASSROOM_DB:file},stdio:['ignore','pipe','inherit']});
-    await require('node:events').once(pilot.stdout,'data');
+      const file=path.join(dir,device+'.sqlite');
+      const db=accounts(file);
+      const teacher=await db.create('teacher','faculty');db.close();
+      pilot=spawn(process.execPath,['scripts/serve.mjs','--pilot'],{cwd:root,env:{...process.env,PORT:'3200',CLASSROOM_DB:file},stdio:['ignore','pipe','inherit']});
+      await require('node:events').once(pilot.stdout,'data');
       await scenario(browser,'pilot_'+device,viewport,teacher);
       const stopped=require('node:events').once(pilot,'exit');
       pilot.kill();await stopped;pilot=null;
