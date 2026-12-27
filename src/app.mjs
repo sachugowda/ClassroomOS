@@ -2,7 +2,7 @@ import {assistantPanel,exchange} from './assistant-link.mjs';
 import {downloadPowerPoint} from './powerpoint.mjs';
 import {diagramHtml,formats,resourceControls,generateDraft,reviewDraft,downloadSlides} from './lesson-resources.mjs';
 import {accountWorkspace} from './workspace-sync.mjs';
-import {todayPage,icon} from './workspace.mjs';
+import {todayPage,icon,startingSection,classFinder} from './workspace.mjs';
 import {launchLive} from './live-client.mjs';
 import {ARRAY_CODE_ID,COMPLEXITY_ID,GROWTH_MODELS,runArrayChallenge,compareGrowth} from './dsa-labs.mjs';
 import {activityTopic,ACTIVITY_CATALOG,startActivity,activityPrompt,predict,advanceActivity} from './activities.mjs';
@@ -28,6 +28,11 @@ const topics=()=>allTopics(course());
 const profile=()=>profileFor(store,activeCourse);
 const prepared=(ids,language)=>prepareLesson(ids,language,topics(),profile());
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+function restoreSection(){
+ section=startingSection(sectionsFor(store,activeCourse),today());
+ $('section').value=section;
+}
+restoreSection();
 const data=()=>sectionsFor(store,activeCourse)[section];
 const contractFor=d=>learnerContract(data(),d,topics(),{courseId:activeCourse,sectionId:section});
 const resetPractice=()=>{activityStates={};slideIndex=0;studentLanguage='';};
@@ -57,17 +62,22 @@ async function persist(proposed){
  catch{throw new Error('Could not save: browser storage is unavailable or full. Your previous saved data is unchanged. Keep this page open and retry.');}
  store=proposed;
 }
-function save(next){return persist(updateSection(store,activeCourse,section,next));}
+function save(next){
+ const updated=updateSection(store,activeCourse,section,next);
+ const sections=sectionsFor(updated,activeCourse);
+ sections.lastSection=section;
+ return persist(updated);
+}
 async function switchCourse(id){
  if(id!==DSA_ID&&!Object.hasOwn(store.customCourses??{},id))throw new Error('Unknown course.');
- await persist({...store,activeCourse:id});activeCourse=id;section='A';date='';draft=null;answer=null;resetPractice();$('section').value='A';render();
+ await persist({...store,activeCourse:id});activeCourse=id;restoreSection();date='';draft=null;answer=null;resetPractice();render();
 }
 function move(next){if(next!==view){answer=null;resetPractice();}view=next;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));msg('');render();}
 function nextSessionDate(){return data().dates.find(d=>d>=today()&&!data().cancelled.includes(d)&&data().plans[d]?.state!=='completed')??'';}
 function updateDate(){const s=data();if(!s.dates.includes(date)||s.cancelled.includes(date)){date=s.dates.find(d=>d>=today()&&!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed')??s.dates.find(d=>!s.cancelled.includes(d))??'';}return date;}
 function overview(){
  const s=data(),next=nextSessionDate();
- return todayPage({s,next,section,topicName,coverage:coverageStats(s,topics()),capacity:capacity(s,today(),topics()),ready:contractFor(next)?.lessonItems?.length});
+ return todayPage({s,next,section,topicName,coverage:coverageStats(s,topics()),capacity:capacity(s,today(),topics()),ready:contractFor(next)?.lessonItems?.length})+classFinder(sectionsFor(store,activeCourse),topicName);
 }
 function calendar(){
  const s=data();
@@ -117,7 +127,7 @@ function session(){
    }
  }
  const disabled=draft.state==='completed'?' disabled':'';
- return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge">'+esc(draft.state)+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
+ return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge" id="lesson-save-state">'+(s.plans[date]===undefined?'No saved lesson':JSON.stringify(s.plans[date])!==JSON.stringify(draft)?'Unsaved changes':'Saved · '+esc(draft.state))+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button><button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>':'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
  reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
  (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
@@ -179,6 +189,8 @@ const logo=document.querySelector('.mark');if(logo)logo.innerHTML=icon('layers')
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
 $('screen').addEventListener('input',e=>{
+ if(e.target.form?.id==='session-form'&&$('lesson-save-state')&&e.target.id!=='ai-response')
+  $('lesson-save-state').textContent='Unsaved changes';
  if(e.target.name==='phase'){
   const total=[...document.querySelectorAll('input[name=phase]')].reduce((n,el)=>n+Number(el.value),0);
   const diff=data().duration-total;
@@ -228,6 +240,13 @@ $('screen').addEventListener('click',async e=>{
    if(!source||!confirm('Replace the current unsaved edits with this lesson? The source stays unchanged.'))return;
    draft=reuseLesson(source.plan,data(),date,topics());render();
    msg('Copied from Section '+source.key+'. Review the timing, language and materials, then save your draft.');return;
+ }
+ if(action==='open-class'){
+   const key=b.dataset.section,d=b.dataset.date;
+   if(!['A','B','C'].includes(key))return;
+   const s=sectionsFor(store,activeCourse)[key];
+   if(!s.dates.includes(d)||s.cancelled.includes(d))return;
+   section=key;$('section').value=key;date=d;draft=null;move('session');return;
  }
  if(action==='upcoming'){date=b.dataset.date;draft=null;move('session');return;}
  if(action==='today-preview'||action==='today-live'){
@@ -290,12 +309,25 @@ $('screen').addEventListener('click',async e=>{
    const settings=plan=>({ids:plan.topicIds,section,date,duration:data().duration,language:plan.language,
     format:plan.resourceFormat,pedagogy:profile().pedagogy,autonomy:profile().autonomy});
    const initial=settings(read());
-   const pkg=await exchange(action.slice(10),initial);
+   const canSave=data().plans[date]?.state!=='approved';
+   const pkg=await exchange(action.slice(10),initial,canSave?async()=>{
+    const plan=read();
+    await save(saveDraft(data(),plan,topics()));
+    draft=structuredClone(data().plans[date]);
+    $('lesson-save-state').textContent='Saved · draft';
+   }:null);
    if(!pkg||!b.isConnected)return;
    const plan=read();
    if(JSON.stringify(initial)!==JSON.stringify(settings(plan)))throw Error('The lesson changed. Check again with the original settings.');
    draft={...plan,lessonPackage:pkg,phases:lessonAgenda(plan.topicIds,topics(),data().duration)};
-   render();msg('Assistant proposal loaded into the editor. Review all fields before saving or approving.');return;
+   if(canSave){
+    try{await save(saveDraft(data(),draft,topics()));}
+    catch(error){render();msg('Proposal loaded but not saved. Keep this tab open. '+error.message,true);return;}
+    draft=null;render();msg('Draft saved. Review the proposal before approving it for students.');
+   }else{
+    render();msg('Unsaved proposal. The previous approval remains in effect until you approve these edits.');
+   }
+   return;
  }
  if(['ai-draft','build-package','import-package','remove-package','export-brief'].includes(action)){
    if(!draft||draft.state==='completed')throw new Error('This session is not editable.');

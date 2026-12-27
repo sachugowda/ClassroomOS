@@ -437,6 +437,40 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.getByText('Course switched.',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
     assert.ok((await page.locator('#dates').inputValue()).includes(date));
+    if(teacher){
+      const relogin=async()=>{
+        await page.locator('#logout').click();
+        await page.waitForURL(base+'/login');
+        await signIn(page,'teacher',teacher.password);
+        await page.locator('.spotlight').waitFor();
+        assert.equal(await page.locator('#section').inputValue(),'B');
+        await page.getByRole('button',{name:'Session studio',exact:true}).click();
+        assert.equal(await page.locator('#session-date').inputValue(),date);
+      };
+      await page.locator('#section').selectOption('B');
+      await page.locator('#dates').fill(date);
+      await page.getByRole('button',{name:'Save calendar'}).click();
+      await page.getByText('Calendar saved.',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Session studio',exact:true}).click();
+      for(const input of await page.locator('input[name=topic]:checked').all())await input.uncheck();
+      await page.locator('input[name=topic][value=stacks]').check();
+      await page.getByRole('button',{name:'Build lesson package'}).click();
+      await page.locator('#package-0-slides').fill('Section B editor exercise');
+      await page.locator('#assistant-panel > summary').click();
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Share lesson brief'}).click();
+      await page.locator('#assistant-status').filter({hasText:'Brief ready'}).waitFor();
+      await relogin();
+      assert.equal(await page.locator('#package-0-slides').inputValue(),'Section B editor exercise');
+      assert.equal(await page.locator('#lesson-save-state').innerText(),'Saved · draft');
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Approve session'}).click();
+      await page.getByText(/Session approved/).waitFor();
+      await relogin();
+      assert.equal(await page.locator('#lesson-save-state').innerText(),'Saved · approved');
+      assert.equal(await page.locator('#package-0-slides').inputValue(),'Section B editor exercise');
+      await check('section-b-after-login');
+    }
     assert.deepEqual(errors,[],name+' page JS errors');
   }catch(err){
     report.push({device:name,status:'fail',message:err.message,errors});

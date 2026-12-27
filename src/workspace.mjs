@@ -34,3 +34,22 @@ export function todayPage({s,next,section,topicName,coverage,capacity,ready}){
   '<div class="coverage-link"><button class="link" data-action="syllabus">Syllabus coverage '+icon('right')+'</button><span class="small">'+coverage.completed+' of '+coverage.total+' topics</span></div><progress aria-label="Topics taught" max="'+coverage.total+'" value="'+coverage.completed+'"></progress><p class="small">Based on topics marked as taught</p></section></div>'+
   '<details class="planning"><summary>Teaching capacity · '+capacity.available+' upcoming sessions</summary><p>'+capacity.minutes+' available minutes · '+capacity.shortfall+' min estimated content gap. Review timing before adding more topics.</p></details>';
 }
+
+// Use the last saved section when possible. Older workspaces have no section preference.
+export function startingSection(sections,today){
+ const keys=['A','B','C'];
+ const next=key=>sections[key].dates.find(d=>d>=today&&!sections[key].cancelled.includes(d)&&sections[key].plans[d]?.state!=='completed');
+ const upcoming=keys.filter(next).sort((a,b)=>next(a).localeCompare(next(b)));
+ const available=upcoming.length?upcoming:keys.filter(k=>sections[k].dates.some(d=>!sections[k].cancelled.includes(d)));
+ return available.includes(sections.lastSection)?sections.lastSection:available[0]??'A';
+}
+
+export function classFinder(sections,topicName){
+ const rows=['A','B','C'].flatMap(key=>sections[key].dates.filter(d=>!sections[key].cancelled.includes(d))
+  .map(date=>({date,key,plan:sections[key].plans[date]}))).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!rows.length)return '';
+ return '<details class="planning"><summary>All classes · Sections A, B and C ('+rows.length+')</summary>'+
+  rows.map(({date,key,plan})=>'<button type="button" class="agenda coming" data-action="open-class" data-section="'+key+'" data-date="'+esc(date)+'">'+
+   '<span>Section '+key+' · '+esc(date)+'</span><span class="flex-1">'+esc(plan?.topicIds.map(topicName).join(' & ')||'Calendar only')+
+   '</span><span class="small">'+esc(plan?.state??'No saved lesson')+'</span></button>').join('')+'</details>';
+}

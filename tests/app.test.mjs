@@ -188,3 +188,25 @@ test('course onboarding, pedagogy choice, custom syllabus and DSA data survive r
  assert.match(app.html(),/Abstract data types/);assert.doesNotMatch(app.html(),/Velocity/);
  assert.deepEqual(persistence.state().A.dates,[date]);
 });
+
+test('an existing calendar in B opens without creating another class',async t=>{
+ const date=offsetDate(1);
+ const saved=storage({...stateOf(makeSection()),B:setDates(makeSection(),[date])});
+ const app=await mount(t,saved);
+ assert.match(app.html(),/Section B/);
+ assert.doesNotMatch(app.html(),/Plan your next class/);
+ app.navigate('session');
+ assert.match(app.html(),/No saved lesson/);
+ assert.deepEqual(saved.state().B.plans,{});
+});
+test('restore the last saved section and let faculty open another section by date',async t=>{
+ const date=offsetDate(1);
+ const saved=storage({...stateOf(setDates(makeSection(),[date])),B:setDates(makeSection(),[date]),lastSection:'B'});
+ const app=await mount(t,saved);
+ assert.match(app.html(),/Section B &nbsp;/);
+ assert.match(app.html(),/All classes · Sections A, B and C \(2\)/);
+ await app.action('open-class',{section:'A',date});
+ assert.match(app.html(),/id="session-date"/);
+ await app.reload();
+ assert.match(app.html(),/Section B &nbsp;/);
+});

@@ -14,29 +14,30 @@ export function description(s){
 }
 export function assistantPanel(disabled){
  return '<details class="studio-details" id="assistant-panel"><summary>Connect an AI assistant (MCP)</summary>'+
-  '<p>Share a brief for one or two DSA topics for 30 minutes. Your assistant can send one proposal. Review it before saving. No student records, lesson notes or files are sent.</p>'+
+  '<p>Share a brief for one or two DSA topics for 30 minutes. Your assistant can send one proposal. Check for the proposal before signing out. No student records, lesson notes or files are sent.</p>'+
   '<ol><li>Select your topics and classroom resources, then share the brief.</li>'+
   '<li>In a compatible assistant, add the server URL below as a custom MCP connector with OAuth. Allow access in this browser.</li>'+
-  '<li>Ask the assistant to call get_lesson_brief and propose_lesson. Return here to check for a draft.</li></ol>'+
+  '<li>Ask the assistant to call get_lesson_brief and propose_lesson. Return here and check for a draft before signing out. Approving a connection does not approve a lesson.</li></ol>'+
   '<label for="assistant-url">MCP server URL</label><input readonly id="assistant-url" value="'+location.origin+'/mcp">'+
   '<p class="small">Experimental · Requires a compatible account. Hosted assistants need a public HTTPS server. The assistant’s usage limits apply.</p>'+
   '<div class="actions">'+[['share','Share lesson brief'],['check','Check for draft'],['stop','Stop sharing']].map(([key,title])=>
     '<button type="button" class="secondary" data-action="assistant-'+key+'"'+(key==='stop'?'':disabled)+'>'+title+'</button>').join('')+
   '</div><p id="assistant-status" role="status" class="small"></p></details>';
 }
-export async function exchange(action,settings){
+export async function exchange(action,settings,saveFirst){
  const panel=document.getElementById('assistant-panel');
  const status=document.getElementById('assistant-status');
  const tell=text=>{status.textContent=text;};
  const buttons=Array.from(panel.querySelectorAll('button:enabled'));
  if(action==='share'){
   if(!settings.ids.length||settings.ids.length>2){tell('Select one or two DSA topics first.');return;}
-  if(!confirm('Share topics and teaching settings for 30 minutes? This replaces any previous connection and pending proposal in this sign-in. Section and date stay in ClassroomOS.\n\n'+description(settings)))return;
+  if(!confirm((saveFirst?'Save your current lesson as a private draft first. ':'Your approved lesson will not change. ')+ 'Share topics and teaching settings for 30 minutes? This replaces any previous connection and pending proposal in this sign-in. Section and date stay in ClassroomOS.\n\n'+description(settings)))return;
  }
  if(action==='stop'&&!confirm('Disconnect the assistant and discard its pending proposal? Your editor stays unchanged.'))return;
  buttons.forEach(b=>b.disabled=true);
  tell('Checking lesson connection…');
  try{
+  if(action==='share'&&saveFirst)await saveFirst();
   const data=await linkRequest(action==='check'?undefined:{action,...settings});
   if(!panel.isConnected)return;
   if(!data.active){tell(action==='stop'?'Sharing stopped.':'No active brief. Share a lesson to begin.');return;}
@@ -48,7 +49,7 @@ export async function exchange(action,settings){
   if(!data.proposal){tell(summary+(data.connected?'Connected. No proposal yet.':'Brief ready. Connect your assistant.'));return;}
   tell(summary+'Proposal ready for review.');
   const pkg=importPackage(JSON.stringify(data.proposal),settings.ids,topics);
-  if(confirm('Load this proposal into your editor? It replaces unsaved lesson package fields and timing. Nothing is saved or published automatically.'))return pkg;
+  if(confirm(saveFirst?'Save this proposal as your private draft? It replaces the lesson package and timing. Review it before approving.':'Load these edits for review? This replaces unsaved fields and timing in the editor. The approved lesson stays unchanged.'))return pkg;
  }catch(error){tell(error.message);}
  finally{buttons.forEach(b=>b.disabled=false);}
 }
