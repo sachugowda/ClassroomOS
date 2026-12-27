@@ -99,6 +99,20 @@ async function scenario(browser,name,viewport,teacher=null){
     assert.equal(await page.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
     await page.getByText(/Draft saved/).waitFor();
     await check('faculty-draft');
+    const verifyTemplateEdit=async state=>{
+      const badge=page.locator('#lesson-save-state');
+      const objectives=page.locator('#objectives');
+      const saved=await objectives.inputValue();
+      assert.equal(await badge.innerText(),'Saved · '+state);
+      await page.getByRole('button',{name:'Prepare from selected topics'}).click();
+      assert.notEqual(await objectives.inputValue(),saved);
+      assert.equal(await badge.innerText(),'Unsaved changes');
+      await page.reload();
+      await page.getByRole('button',{name:'Session studio',exact:true}).click();
+      assert.equal(await objectives.inputValue(),saved);
+      assert.equal(await badge.innerText(),'Saved · '+state);
+    };
+    await verifyTemplateEdit('draft');
     if(teacher){
       // A new browser profile has no localStorage or session cookies.
       const second=await browser.newContext({viewport,timezoneId:'UTC'});
@@ -125,6 +139,8 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.getByRole('button',{name:'Session studio',exact:true}).click();
     assert.equal(await page.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
     await page.getByRole('button',{name:'Approve session'}).click();
+    await page.getByText(/Session approved/).waitFor();
+    await verifyTemplateEdit('approved');
     await page.getByRole('button',{name:'Student preview'}).click();
     await page.getByText('Explain FIFO using a synthetic classroom queue.',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Queue',exact:true}).click();
