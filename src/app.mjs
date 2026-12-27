@@ -351,7 +351,10 @@ $('screen').addEventListener('click',async e=>{
  if(action==='prepare'){
    const chosen=[...document.querySelectorAll('[name=topic]:checked')].map(x=>x.value);
    const generated=prepared(chosen,draft.language);
-   for(const key of ['objectives','activity','problem','coding','assessment'])$(key).value=generated[key];
+   const fields=['objectives','activity','problem','coding','assessment'];
+   if(fields.some(key=>$(key).value!==generated[key])||draft.preparationSource!==generated.preparationSource)
+    $('lesson-save-state').textContent='Unsaved changes';
+   for(const key of fields)$(key).value=generated[key];
    draft={...draft,preparationSource:generated.preparationSource};
    msg('Lesson template prepared. Review every field before approving.');
  }
