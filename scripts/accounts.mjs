@@ -60,6 +60,8 @@ export function accounts(path=dbPath(),now=Date.now){
   ON CONFLICT(owner) DO UPDATE SET used=used+1 WHERE used<? RETURNING used`).get(name,limit));
  return {reserveAI,...workspaces,create,login,identify,record,logout:id=>sql('DELETE FROM sessions WHERE id=?').run(digest(id)),
   roster:()=>sql('SELECT name,section FROM roster ORDER BY section,name').all(),
+  recapRooms:section=>sql('SELECT room,day FROM reports WHERE section=? GROUP BY room,day ORDER BY MAX(updated) DESC,room').all(section),
+  recapRows:(section,room)=>sql('SELECT step,topic,name,status FROM reports WHERE section=? AND room=? ORDER BY step,name').all(section,room),
   history:()=>sql('SELECT day,section,step,topic,name,status,updated FROM reports ORDER BY updated DESC LIMIT 100').all(),
   close:()=>db.close()};
 }

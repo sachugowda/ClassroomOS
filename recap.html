@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class recap · ClassroomOS</title><link rel="stylesheet" href="/src/styles.css"><link rel="stylesheet" href="/src/recap.css"></head>
+<body><header class="top"><div class="brand"><span class="mark">C</span>ClassroomOS</div><span class="mode">Local pilot</span></header>
+<main class="live-main">
+<div class="toolbar"><div><p class="eyebrow">CSE-2004 · DSA</p><h1>Class recap</h1></div><a href="/">Back to Today</a></div>
+<div class="card filters">
+<label>Section<select id="group" class="full"><option>A</option><option>B</option><option>C</option></select></label>
+<label>Class date and room<select id="room" disabled class="full"></select></label>
+<button class="secondary" id="reload">Refresh</button></div>
+<p id="account-error" role="alert"></p><p id="message" role="status"></p>
+<div id="results" hidden>
+<section class="card"><h2>Reported steps</h2>
+<p class="small">Select a step to review the latest self-report from each student. Only steps with reports appear.</p>
+<div id="steps"></div></section>
+<section class="card"><h2 id="topic"></h2>
+<p id="prompt"></p>
+<div id="counts" role="group" aria-label="Filter students"></div>
+<p class="small">No report means there is no saved response for this step from a student on the current roster. These counts do not establish attendance, correctness or mastery.</p>
+<label for="search">Find a student</label><input type="search" id="search" class="full" placeholder="Search by username">
+<p id="total" role="status" class="small"></p><div id="learners"></div></section>
+</div></main><script type="module" src="/src/recap.mjs"></script></body></html>

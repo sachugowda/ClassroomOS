@@ -42,6 +42,8 @@ export async function postgres(options){
   identify:async id=>id?(await query('SELECT u.name,u.role,u.section FROM classroom_private.sessions s JOIN classroom_private.users u USING(name) WHERE s.id=$1 AND s.expires>$2',[digest(id),Date.now()])).rows[0]:undefined,
   logout:id=>query('DELETE FROM classroom_private.sessions WHERE id=$1',[digest(id)]),
   roster:async()=>(await query("SELECT name,section FROM classroom_private.users WHERE role='student' ORDER BY section,name")).rows,
+  recapRooms:async section=>(await query('SELECT room,day FROM classroom_private.reports WHERE section=$1 GROUP BY room,day ORDER BY MAX(updated) DESC,room',[section])).rows,
+  recapRows:async(section,room)=>(await query('SELECT step,topic,name,status FROM classroom_private.reports WHERE section=$1 AND room=$2 ORDER BY step,name',[section,room])).rows,
   history:async()=>(await query('SELECT day,section,step,topic,name,status,updated::float8 AS updated FROM classroom_private.reports ORDER BY updated DESC LIMIT 100')).rows,
   record:(room,s)=>query(`INSERT INTO classroom_private.reports VALUES($1,$2,$3,$4,$5,$6,$7,$8)
     ON CONFLICT(room,step,name) DO UPDATE SET status=excluded.status,updated=excluded.updated`,

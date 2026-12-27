@@ -36,11 +36,11 @@ async function scenario(browser,name,viewport,teacher=null){
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const check=async(screen,target=page)=>{
-    await target.locator('#screen,#live-screen,#students').waitFor({state:'visible'});
+    await target.locator('#screen,#live-screen,#students,#learners').waitFor({state:'visible'});
     const measured=await target.evaluate(()=>({
       viewport:document.documentElement.clientWidth,
       pageWidth:document.documentElement.scrollWidth,
-      screenWidth:document.querySelector('#screen,#live-screen,#students').clientWidth,
+      screenWidth:document.querySelector('#screen,#live-screen,#students,#learners').clientWidth,
       viewportHeight:document.documentElement.clientHeight,
       pageHeight:document.documentElement.scrollHeight
     }));
@@ -350,6 +350,17 @@ async function scenario(browser,name,viewport,teacher=null){
         await page.locator('#reports').getByText(new RegExp('student_'+name)).waitFor();
         await check('roster',page);
         assert.ok(await page.locator('#refresh,#reports strong').evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).whiteSpace==='nowrap')));
+        await page.getByRole('link',{name:'Class recap'}).click();
+        await page.locator('#learners').getByText('student_'+name,{exact:true}).waitFor();
+        await page.locator('#counts button').filter({hasText:'Finished'}).click();
+        await page.locator('#learners').getByText('Finished',{exact:true}).waitFor();
+        await page.locator('#search').fill('unmatched');
+        await page.getByText(/No matching students/).waitFor();
+        await page.locator('#search').fill('');
+        await check('class-recap',page);
+        await page.locator('#group').selectOption('B');
+        await page.getByText(/No saved reports for Section B/).waitFor();
+        assert.equal(await page.locator('#results').isVisible(),false);
       }
     }finally{await learnerContext.close();}
     await page.goto(base);
