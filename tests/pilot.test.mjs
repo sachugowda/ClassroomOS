@@ -61,6 +61,11 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  assert.equal(sharedLink.headers.get('location'),'/live');
  await call('/live?role=faculty',{cookie:faculty});
  await call('/api/roster',{cookie:student,status:403});
+ await call('/recap',{cookie:student,status:303});
+ await call('/api/recap?section=A',{status:401});
+ await call('/api/recap?section=A',{cookie:student,status:403});
+ await call('/api/recap?section=D',{cookie:faculty,status:400});
+ await call('/api/recap?section=A',{cookie:faculty,body:{},status:405});
  await call('/api/roster',{cookie:student,body:{name:'fake',section:'A'},status:403});
  await call('/api/faculty/draft',{body:{},status:401});
  await call('/api/faculty/draft',{cookie:student,body:{},status:403});
@@ -102,6 +107,12 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  assert.equal(roster.students.length,3);assert.equal(roster.reports.length,1);
  assert.equal(roster.reports[0].name,a.name);assert.equal(roster.reports[0].status,'finished');
  assert.ok(!JSON.stringify(roster).includes(a.password));
+ const recap=await call('/api/recap?section=A',{cookie:otherDevice});
+ assert.deepEqual(recap,{section:'A',room:host.code,rooms:[{room:host.code,day:contract.date}],
+  students:[a.name,c.name],reports:[{step:1,topic:'ADT',name:a.name,status:'finished'}]});
+ await call('/api/recap?section=B&room='+host.code,{cookie:otherDevice,status:404});
+ assert.deepEqual(await call('/api/recap?section=B',{cookie:otherDevice}),
+  {section:'B',rooms:[],room:null,students:[b.name],reports:[]});
 });
 
 test('sign-in burst guard limits one name without locking out other learners',async t=>{

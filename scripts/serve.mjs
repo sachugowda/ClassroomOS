@@ -29,7 +29,7 @@ const server=createServer(async(req,res)=>{
     if(pilot&&await pilot(req,res,pathname))return;
     if(pathname.startsWith('/api/live/')){await liveApi(req,res,pathname);return;}
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
-    const pages={'/':'index.html','/live':'live.html',...(pilot?{'/authorize':'authorize.html','/login':'login.html','/roster':'roster.html'}:{})};
+    const pages={'/':'index.html','/live':'live.html',...(pilot?{'/authorize':'authorize.html','/login':'login.html','/recap':'recap.html','/roster':'roster.html'}:{})};
     if(!Object.hasOwn(pages,pathname)&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
     if(pathname==='/src/pptxgen.bundle.mjs'){
       // Serve just the browser bundle and the bundled libraries' MIT notices.

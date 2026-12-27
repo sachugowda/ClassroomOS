@@ -63,6 +63,17 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
     }else json(res,405,{error:'Method unavailable.'});
     return true;
    }
+   if(path==='/api/recap'){
+    if(req.method!=='GET'){json(res,405,{error:'Use GET.'});return true;}
+    const params=new URL(req.url,site).searchParams,section=params.get('section');
+    if(!['A','B','C'].includes(section)){json(res,400,{error:'Choose a DSA section.'});return true;}
+    const rooms=await db.recapRooms(section);
+    const room=params.get('room')??rooms[0]?.room;
+    if(room!==undefined&&!rooms.some(r=>r.room===room)){json(res,404,{error:'No reports for this room in this section.'});return true;}
+    const students=(await db.roster()).filter(s=>s.section===section).map(s=>s.name);
+    const reports=room?await db.recapRows(section,room):[];
+    json(res,200,{section,rooms,room:room??null,students,reports});return true;
+   }
    if(path==='/api/roster'&&req.method==='GET'){
     json(res,200,{students:await db.roster(),reports:await db.history()});return true;
    }

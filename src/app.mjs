@@ -77,7 +77,7 @@ function nextSessionDate(){return data().dates.find(d=>d>=today()&&!data().cance
 function updateDate(){const s=data();if(!s.dates.includes(date)||s.cancelled.includes(date)){date=s.dates.find(d=>d>=today()&&!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed')??s.dates.find(d=>!s.cancelled.includes(d))??'';}return date;}
 function overview(){
  const s=data(),next=nextSessionDate();
- return todayPage({s,next,section,topicName,coverage:coverageStats(s,topics()),capacity:capacity(s,today(),topics()),ready:contractFor(next)?.lessonItems?.length})+classFinder(sectionsFor(store,activeCourse),topicName);
+ return todayPage({s,next,section,topicName,coverage:coverageStats(s,topics()),capacity:capacity(s,today(),topics()),ready:contractFor(next)?.lessonItems?.length})+(remote&&activeCourse===DSA_ID?'<div class="actions"><a class="secondary" href="/recap?section='+section+'">Class recap · Section '+section+'</a></div>':'')+classFinder(sectionsFor(store,activeCourse),topicName);
 }
 function calendar(){
  const s=data();

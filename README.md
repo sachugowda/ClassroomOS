@@ -111,3 +111,9 @@ node scripts/browser-qa.cjs
 ```
 
 The test launches a local server, uses synthetic course data, checks the calendar/draft/approval/quiz/cancellation, faculty-studio import, prediction labs and projector workflow and horizontal overflow, and saves PNG screenshots and a JSON report in ignored `qa-artifacts/`. The GitHub Actions Browser QA workflow also uploads these artifacts. Actual visual review of the screenshots is separate from automated checks. No real student records, provider credentials or external AI calls are required. The Node test suite includes 30 concurrent synthetic HTTP clients testing release, reporting, pause, reconnection and end. Browser QA uses independent faculty/student browser contexts, not real students.
+
+### Class recap for DSA faculty
+
+Open **Class recap** from Today for your section or from Roster. Choose a section and room, then select a reported step. The newest room by report time appears first. The first step with a help request opens by default. Select a status to filter usernames and select it again to show all. Refresh to pick up new reports.
+
+The pilot stores only the latest self-report per student per room step. Recap reads the full selected room independently of the 100-entry roster feed. Rooms and steps with no reports are omitted. No report is relative to the current roster, which may have changed since class. Self-reports cannot verify attendance, correctness or mastery. The single-faculty pilot uses synthetic accounts only.
