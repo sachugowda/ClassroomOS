@@ -1,3 +1,4 @@
+import {codes,activeKeys} from '../src/sections.mjs';
 import {validDate,saveDraft} from '../src/planner.mjs';
 import {validateProfile,allTopics,DSA_ID,courseFor} from '../src/course-profile.mjs';
 import {deny} from './identity.mjs';
@@ -6,8 +7,14 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const strings=v=>Array.isArray(v)&&v.every(x=>typeof x==='string');
 function check(ok){if(!ok)throw Error('Invalid workspace');}
 function checkSections(sections,scope){
- for(const key of ['A','B','C']){
+ const active=activeKeys(sections);
+ if(sections.sectionCount!==undefined)check(sections.sectionCount===active.length);
+ if(sections.sectionLabels!==undefined)check(strings(sections.sectionLabels)&&sections.sectionLabels.length<=active.length&&sections.sectionLabels.every(x=>x.length<=35));
+ if(sections.semester!==undefined)check(typeof sections.semester==='string'&&sections.semester.length<=60);
+ if(sections.expectedSize!=null)check(Number.isInteger(sections.expectedSize)&&sections.expectedSize>0&&sections.expectedSize<=9999);
+ for(const key of codes.filter((k,i)=>i<3||active.includes(k)||Object.hasOwn(sections,k))){
   const s=sections[key];
+  if(!active.includes(key))check(!s.dates.length);
   check(strings(s.dates)&&s.dates.every(validDate)&&strings(s.cancelled)&&s.cancelled.every(d=>s.dates.includes(d)));
   check(object(s.coverage)&&object(s.plans)&&strings(s.materials)&&typeof s.language==='string');
   check(Object.values(s.coverage).every(v=>['pending','partial','complete'].includes(v)));
