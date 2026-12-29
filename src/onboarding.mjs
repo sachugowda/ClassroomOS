@@ -4,6 +4,7 @@ import {pedagogies,autonomyOptions} from './course-profile.mjs';
 import {buildSetup,weekdays,scheduleFor,lines} from './timetable.mjs';
 import {importDates} from './preparation.mjs';
 
+const classCount=(n,qualifier='')=>n+' '+qualifier+(n===1?'class':'classes');
 const titles=['Choose your course','Set up your sections','Plan your timetable','How do you teach?','Choose your assistant'];
 export function onboard(store,save,done){
  const screen=document.getElementById('screen');
@@ -46,8 +47,8 @@ export function onboard(store,save,done){
  ${d.kind==='custom'&&d.domain==='general'?'':select('language','Teaching language',['Python','C','C++','Java','JavaScript'].map(l=>[l,l]))}
  ${area('notes','Teaching preferences · optional','Use short examples and hands-on activities.')}
  ${area('materials','Reusable resources · one per line','Resource titles or authorized links')}`,
- ()=>`<p>${esc(d.term)} · ${d.count} section(s) · ${d.duration} minutes per class</p>
- ${keys().map(k=>`<p>Section ${k} · ${scheduleFor(d,k).length} scheduled classes</p>`).join('')}
+ ()=>`<p>${esc(d.term)} · ${esc(d.count)} ${Number(d.count)===1?'section':'sections'} · ${esc(d.duration)} minutes per class</p>
+ ${keys().map(k=>`<p>Section ${k} · ${classCount(scheduleFor(d,k).length,'scheduled ')}</p>`).join('')}
  ${d.kind==='template'?`<p>Choose a preference now. Connect from Today after choosing a teaching date. Each connection requires your permission and lasts up to 30 minutes.</p>
  ${radio('assistant','Claude','Claude','Plan a private lesson using MCP.')}
  ${radio('assistant','ChatGPT','ChatGPT','Requires a compatible ChatGPT account.')}
@@ -55,7 +56,7 @@ export function onboard(store,save,done){
  ];
  function draw(){
   screen.innerHTML=`<form id="welcome" novalidate><div class="steps" aria-hidden="true">${titles.map((_,i)=>'<i class="'+(i<step?'current':'')+'"></i>').join('')}</div>
-  <small>STEP ${step} OF 5</small><h1 tabindex="-1">${titles[step-1]}</h1>
+  <small>STEP ${step} OF 5</small><h1 tabindex="-1">${step===5&&d.kind==='custom'?'Review your setup':titles[step-1]}</h1>
   ${pages[step-1]()}<div role="status" id="feedback"></div>
   <div class="foot">${step>1?'<button type="button" class="secondary" value="back">Back</button>':''}<button type="button" class="link" value="later">Save for later</button><button class="primary" type="submit">${step===5?'Finish setup':'Continue'}</button></div></form>`;
   const form=screen.querySelector('form'),feedback=form.querySelector('#feedback');
@@ -68,7 +69,7 @@ export function onboard(store,save,done){
    if(step===1)form.querySelector('#own').hidden=d.kind!=='custom';
    if(step===3)for(const k of keys()){
     const out=form.querySelector('#preview-'+k);
-    try{const days=scheduleFor(d,k);out.textContent=days.length?days.length+' classes · '+days[0]+' to '+days.at(-1):'Schedule later';}
+    try{const days=scheduleFor(d,k);out.textContent=days.length?classCount(days.length)+' · '+days[0]+' to '+days.at(-1):'Schedule later';}
     catch(e){out.textContent=e.message;}
    }
   };
