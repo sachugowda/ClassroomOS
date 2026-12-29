@@ -1,0 +1,108 @@
+import {escapeText as esc} from './workspace.mjs';
+import {codes} from './sections.mjs';
+import {pedagogies,autonomyOptions} from './course-profile.mjs';
+import {buildSetup,weekdays,scheduleFor,lines} from './timetable.mjs';
+import {importDates} from './preparation.mjs';
+
+const classCount=(n,qualifier='')=>n+' '+qualifier+(n===1?'class':'classes');
+const titles=['Choose your course','Set up your sections','Plan your timetable','How do you teach?','Choose your assistant'];
+export function onboard(store,save,done){
+ const screen=document.getElementById('screen');
+ const d={count:'3',duration:'60',...store.onboarding};
+ let step=d.step||1;
+ document.body.classList.add('onboarding');
+ const input=(key,label,type='text',hint='',attrs='')=>`<label>${label}<input type="${type}" name="${key}" value="${esc(d[key])}" placeholder="${hint}" ${attrs}></label>`;
+ const area=(key,label,hint)=>`<label>${label}<textarea name="${key}" placeholder="${hint}">${esc(d[key])}</textarea></label>`;
+ const select=(key,label,items)=>`<label>${label}<select name="${key}">${items.map(([value,text])=>`<option value="${value}" ${d[key]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
+ const check=(key,label)=>`<label class="tick"><input type="checkbox" name="${key}" ${d[key]?'checked':''}>${label}</label>`;
+ const radio=(key,value,title,body)=>`<label class="choice"><input type="radio" name="${key}" value="${value}" ${d[key]===value?'checked':''}><span><strong>${title}</strong><small>${body}</small></span></label>`;
+ const file=(id,label,accept)=>`<label>${label}<input type="file" id="${id}" accept="${accept}"></label>`;
+ const keys=()=>codes.slice(0,Number(d.count));
+ const pages=[
+ ()=>`<p>Start with the included syllabus or bring your own.</p>
+ ${radio('kind','template','Use the DSA template','CSE-2004 · Data Structures and Algorithms')}
+ ${radio('kind','custom','Create my own course','Enter topics or import a formatted text file.')}
+ <div id="own" ${d.kind==='custom'?'':'hidden'}>
+ ${input('title','Course title')}${input('code','Course code')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
+ ${input('source','Syllabus URL · optional reference only','url','https://…')}
+ ${file('outline','Import syllabus text · optional','.txt')}
+ ${area('syllabus','One topic per line · Module | Topic | minutes','Unit 1 | Introduction | 45')}
+ ${check('verified','I have reviewed the syllabus and timings.')}</div>`,
+ ()=>`<p>Each section gets its own dates and lesson history.</p>
+ ${input('term','Semester','text','Even 2026–27','maxlength="60"')}
+ <div class="pair">${input('count','Number of sections','number','','min="1" max="26"')}${input('size','Students per section · optional','number','90','min="1" max="9999"')}</div>
+ ${input('names','Section names in order · optional','text','CSE 1, CSE 2, IT')}
+ <p>Leave names blank to use A, B, C and so on. Student access is limited to sections A–C of the DSA template.</p>`,
+ ()=>`<p>Set your academic calendar first. Leave dates, holidays and weekdays empty to schedule later.</p>
+ <div class="pair">${input('start','First teaching day','date')}${input('end','Last teaching day','date')}</div>
+ ${area('holidays','Holidays and breaks · one date per line','YYYY-MM-DD')}
+ ${file('breaks','Import holiday dates · CSV or text','.csv,.txt')}
+ ${input('duration','Minutes per class','number','','min="30" max="120"')}
+ <p>Choose weekly teaching days for each section. You can change individual dates later.</p>
+ ${keys().map((key,i)=>`<fieldset><legend>Section ${key} ${esc(lines(d.names)[i])}</legend>
+ <div class="days">${[1,2,3,4,5,6,0].map(j=>check(key+j,weekdays[j])).join('')}</div>
+ ${input(key+'Time','Usual start time · optional','time')}<output id="preview-${key}"></output></fieldset>`).join('')}`,
+ ()=>`<p>These preferences guide new lessons. You can change them later.</p>
+ ${select('pedagogy','Teaching approach',pedagogies)}${select('guidance','Student guidance',autonomyOptions)}
+ ${d.kind==='custom'&&d.domain==='general'?'':select('language','Teaching language',['Python','C','C++','Java','JavaScript'].map(l=>[l,l]))}
+ ${area('notes','Teaching preferences · optional','Use short examples and hands-on activities.')}
+ ${area('materials','Reusable resources · one per line','Resource titles or authorized links')}`,
+ ()=>`<p>${esc(d.term)} · ${esc(d.count)} ${Number(d.count)===1?'section':'sections'} · ${esc(d.duration)} minutes per class</p>
+ ${keys().map(k=>`<p>Section ${k} · ${classCount(scheduleFor(d,k).length,'scheduled ')}</p>`).join('')}
+ ${d.kind==='template'?`<p>Choose a preference now. Connect from Today after choosing a teaching date. Each connection requires your permission and lasts up to 30 minutes.</p>
+ ${radio('assistant','Claude','Claude','Plan a private lesson using MCP.')}
+ ${radio('assistant','ChatGPT','ChatGPT','Requires a compatible ChatGPT account.')}
+ ${radio('assistant','skip','Skip for now','Prepare lessons manually.')}`:'<p>Manual planning is available for your course. Connected assistants currently support the DSA template.</p>'}`
+ ];
+ function draw(){
+  screen.innerHTML=`<form id="welcome" novalidate><div class="steps" aria-hidden="true">${titles.map((_,i)=>'<i class="'+(i<step?'current':'')+'"></i>').join('')}</div>
+  <small>STEP ${step} OF 5</small><h1 tabindex="-1">${step===5&&d.kind==='custom'?'Review your setup':titles[step-1]}</h1>
+  ${pages[step-1]()}<div role="status" id="feedback"></div>
+  <div class="foot">${step>1?'<button type="button" class="secondary" value="back">Back</button>':''}<button type="button" class="link" value="later">Save for later</button><button class="primary" type="submit">${step===5?'Finish setup':'Continue'}</button></div></form>`;
+  const form=screen.querySelector('form'),feedback=form.querySelector('#feedback');
+  form.querySelector('h1').focus();
+  const read=()=>{
+   for(const el of form.elements){
+    if(!el.name||el.type==='radio'&&!el.checked)continue;
+    d[el.name]=el.type==='checkbox'?el.checked:el.value;
+   }
+   if(step===1)form.querySelector('#own').hidden=d.kind!=='custom';
+   if(step===3)for(const k of keys()){
+    const out=form.querySelector('#preview-'+k);
+    try{const days=scheduleFor(d,k);out.textContent=days.length?classCount(days.length)+' · '+days[0]+' to '+days.at(-1):'Schedule later';}
+    catch(e){out.textContent=e.message;}
+   }
+  };
+  read();
+  form.oninput=e=>{if(e.target.name==='syllabus')form.elements.verified.checked=false;read();feedback.textContent='';};
+  form.onchange=async e=>{
+   read();
+   const f=e.target.files?.[0];
+   if(!f)return;
+   try{
+    if(f.size>50000)throw Error('Use a text file under 50 KB.');
+    const text=await f.text();
+    if(!form.isConnected)return;
+    if(e.target.id==='breaks')form.elements.holidays.value=importDates(text).join('\n');
+    else {form.elements.syllabus.value=text;form.elements.verified.checked=false;}
+    read();feedback.textContent='Imported. Review before continuing.';
+   }catch(err){feedback.textContent=err.message;}
+  };
+  async function advance(action){
+   read();
+   try{
+    if(action==='next'){
+     const next=buildSetup(store,d,step);
+     if(step===5){await save(next);document.body.classList.remove('onboarding');done(next);return;}
+    }
+    const target=step+(action==='back'?-1:action==='next'?1:0);
+    await save({...store,onboarding:{...d,step:target}});
+    if(action==='later'){feedback.textContent='Saved. You can sign out and resume here later.';return;}
+    step=target;draw();window.scrollTo(0,0);
+   }catch(err){feedback.textContent=err.message;}
+  }
+  form.onsubmit=e=>{e.preventDefault();advance('next');};
+  for(const b of form.querySelectorAll('button[type=button]'))b.onclick=()=>advance(b.value);
+ }
+ draw();
+}

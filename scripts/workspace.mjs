@@ -19,6 +19,12 @@ function checkSections(sections,scope){
   check(object(s.coverage)&&object(s.plans)&&strings(s.materials)&&typeof s.language==='string');
   check(Object.values(s.coverage).every(v=>['pending','partial','complete'].includes(v)));
   check(Number.isInteger(s.duration)&&s.duration>=30&&s.duration<=120);
+  if(s.timetable!==undefined){
+   const t=s.timetable;
+   check(object(t)&&[t.start,t.end].every(day=>day===''||validDate(day)));
+   check(strings(t.excluded)&&t.excluded.every(validDate)&&Array.isArray(t.days)&&t.days.every(i=>Number.isInteger(i)&&i>=0&&i<=6));
+   check(typeof t.time==='string'&&(!t.time||/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)));
+  }
   const dates=new Set(s.dates);
   for(const [date,p] of Object.entries(s.plans)){
    check(dates.has(date)&&date===p.date&&['approved','draft','completed'].includes(p.state));
@@ -32,6 +38,11 @@ export function validateWorkspace(input){
  try{
   const {revision,document:d}=input;
   check(Number.isSafeInteger(revision)&&revision>=0&&revision<2147483647&&object(d));
+  if(d.onboarding!==undefined){
+   const o=d.onboarding;
+   check(object(o)&&Number.isInteger(o.step)&&o.step>=1&&o.step<=5);
+   check(Object.entries(o).every(([k,v])=>k==='step'||typeof v==='boolean'||typeof v==='string'&&v.length<=50000));
+  }
   if(d.dsaProfile)validateProfile(d.dsaProfile);
   checkSections(d,allTopics(courseFor(d,DSA_ID)));
   const courses=d.customCourses??{};

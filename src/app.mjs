@@ -1,3 +1,5 @@
+import {onboard} from './onboarding.mjs';
+import {changeDate} from './timetable.mjs';
 import {activeKeys,configure,pilotSection} from './sections.mjs';
 import {sectionSetup,planningPanel,planningAction} from './faculty-start.mjs';
 import {assistantPanel,exchange} from './assistant-link.mjs';
@@ -83,7 +85,12 @@ function overview(){
 }
 function calendar(){
  const s=data();
- return '<section class="card"><h2>Build teaching calendar</h2><p class="muted-text">Generate a reviewable date list from your timetable. Exclusions apply to new dates only; remove or cancel existing dates separately.</p><div class="grid two"><div><label for="term-start">First teaching date</label><input type="date" id="term-start" value="'+today()+'"></div><div><label for="term-end">Last teaching date</label><input type="date" id="term-end"></div></div><div class="weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<label class="check"><input type="checkbox" name="weekday" value="'+i+'" '+([1,3,5].includes(i)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="excluded">Holidays and other excluded dates (one per line)</label><textarea id="excluded" placeholder="YYYY-MM-DD"></textarea><div class="actions"><button class="primary" data-action="generate-dates">Generate dates for review</button></div><label for="date-file">Or import a single-column CSV or text date list</label><input type="file" id="date-file" accept=".csv,.txt,text/csv,text/plain"><p class="small">Use YYYY-MM-DD, optional date header. No files are uploaded.</p></section><section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Class duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+(profile().domain==='general'?['Not applicable']:['Python','C','C++','Java','JavaScript']).map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><label for="section-materials">Reusable teaching resources (titles or authorized URLs, one per line)</label><textarea id="section-materials">'+esc(s.materials.join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
+ const t=s.timetable;
+ return `<section class="card"><h2>Adjust Section ${section}</h2><p class="small">Changes only affect this section. Moving a class keeps its lesson. Cancel a date below to keep the option to restore it.</p>
+ <div class="grid two"><label>Class to change<select class="full" id="change-from"><option value="">Add an extra class</option>${s.dates.filter(d=>!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed').map(d=>'<option>'+esc(d)+'</option>').join('')}</select></label>
+ <label>New date<input type="date" id="change-to"></label></div>
+ <button class="primary" data-action="adjust-date">Save date for Section ${section}</button></section>`+
+ '<section class="card"><h2>Build teaching calendar</h2><p class="muted-text">Generate a reviewable date list from your timetable. Exclusions apply to new dates only; remove or cancel existing dates separately.</p><div class="grid two"><div><label for="term-start">First teaching date</label><input type="date" id="term-start" value="'+esc(t?.start||today())+'"></div><div><label for="term-end">Last teaching date</label><input type="date" id="term-end" value="'+esc(t?.end)+'"></div></div><div class="weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<label class="check"><input type="checkbox" name="weekday" value="'+i+'" '+((t?.days?.length?t.days:[1,3,5]).includes(i)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="excluded">Holidays and other excluded dates (one per line)</label><textarea id="excluded" placeholder="YYYY-MM-DD">'+esc(t?.excluded?.join('\n'))+'</textarea><label>Usual start time<input type="time" id="usual-time" value="'+esc(t?.time)+'"></label><div class="actions"><button class="primary" data-action="generate-dates">Generate dates for review</button></div><label for="date-file">Or import a single-column CSV or text date list</label><input type="file" id="date-file" accept=".csv,.txt,text/csv,text/plain"><p class="small">Use YYYY-MM-DD, optional date header. No files are uploaded.</p></section><section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Class duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+(profile().domain==='general'?['Not applicable']:['Python','C','C++','Java','JavaScript']).map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><label for="section-materials">Reusable teaching resources (titles or authorized URLs, one per line)</label><textarea id="section-materials">'+esc(s.materials.join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
  '<section class="card"><h2>Calendar</h2>'+ (s.dates.length?s.dates.map(d=>'<div class="row calendar-row"><div><strong>'+esc(d)+'</strong><div class="small">'+(s.cancelled.includes(d)?'Cancelled':s.plans[d]?.state==='completed'?'Coverage recorded':s.plans[d]?.state==='approved'?'Approved session':s.plans[d]?.state==='draft'?'Draft saved':'Available')+'</div></div><button class="secondary" data-action="cancel" data-date="'+esc(d)+'" '+(s.plans[d]?.state==='completed'?'disabled':'')+'>'+ (s.cancelled.includes(d)?'Restore':'Cancel class')+'</button>'+(s.plans[d]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(d)+'">Discard saved draft</button>':'')+'</div>').join(''):'<p class="muted-text">No dates added.</p>')+'</section>';
 }
 function packageStudio(plan,disabled){
@@ -171,20 +178,15 @@ function profileFields(p,prefix,creating=false){
  '<label for="'+prefix+'-pedagogy">Teaching approach</label><select class="full" id="'+prefix+'-pedagogy">'+selectOptions(pedagogies,p.pedagogy)+'</select><p class="small">For DSA, we recommend hands-on and problem-led exploration. For other subjects, choose an approach that fits the learning goals. This is a recommendation, not an AI inference.</p><label for="'+prefix+'-autonomy">Student guidance</label><select class="full" id="'+prefix+'-autonomy">'+selectOptions(autonomyOptions,p.autonomy)+'</select><label for="'+prefix+'-notes">Teaching preferences</label><textarea id="'+prefix+'-notes" maxlength="4000" placeholder="Examples, teaching strategies, accessibility preferences">'+esc(p.notes)+'</textarea>';
 }
 function needsSetup(){
- return remote && !store.sectionCount && !Object.keys(store.customCourses??{}).length &&
-  activeKeys(store).every(key=>!store[key].dates.length && !Object.keys(store[key].plans).length);
+ return remote && !store.dsaProfile && !store.sectionCount && !Object.keys(store.customCourses??{}).length &&
+  activeKeys(store).every(key=>!store[key].dates.length && !store[key].materials.length && !Object.keys(store[key].coverage).length && !Object.keys(store[key].plans).length);
 }
 function setup(){
- const welcome=needsSetup();
  const courses=[[DSA_ID,'CSE-2004 — Data Structures and Algorithms'],...Object.entries(store.customCourses??{}).map(([id,r])=>[id,r.course.code+' — '+r.course.title])];
- const courseCard=welcome?
- '<section class="card"><h2>Welcome to ClassroomOS</h2><p>Start with <strong>CSE-2004 · Data Structures and Algorithms</strong>. The syllabus is included. You can also create your own course below.</p><p class="small">Set your sections now. You can add dates later and prepare lessons without connecting an AI account.</p></section>':
- '<section class="card"><h2>Course workspace</h2><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>';
- return courseCard+sectionSetup(sectionsFor(store,activeCourse),section,welcome?profileFields(profile(),'profile'):'')+
- (welcome?'' :
- '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>')+
- (welcome?'<details class="card"><summary>Create a different course</summary>':'<section class="card"><h2>Create another course</h2>')+
- '<p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form>'+(welcome?'</details>':'</section>');
+ return '<section class="card"><h2>Course workspace</h2><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>'+
+ sectionSetup(sectionsFor(store,activeCourse),section)+
+ '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>'+
+ '<section class="card"><h2>Create another course</h2><p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
 }
 function readProfile(prefix,domain){return {pedagogy:$(prefix+'-pedagogy').value,autonomy:$(prefix+'-autonomy').value,notes:$(prefix+'-notes').value,domain};}
 const titles={setup:'Course setup',overview:'Today',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview',projector:'Classroom presentation'};
@@ -207,6 +209,7 @@ const logo=document.querySelector('.mark');if(logo)logo.innerHTML=icon('layers')
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
 $('screen').addEventListener('input',e=>{
+ if(view==='schedule'&&!['change-from','change-to'].includes(e.target.id)&&$('calendar-form'))$('calendar-form').dataset.dirty='yes';
  if(e.target.form?.id==='session-form'&&$('lesson-save-state')&&e.target.id!=='ai-response')
   $('lesson-save-state').textContent='Unsaved changes';
  if(e.target.name==='phase'){
@@ -237,7 +240,7 @@ $('screen').addEventListener('change',async e=>{
      const imported=importDates(await file.text());
      if(section!==originSection||$('dates')!==field)return;
      field.value=[...new Set([...field.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...imported])].sort().join('\n');
-     msg('Imported '+imported.length+' dates. Review and save the calendar.');
+     $('calendar-form').dataset.dirty='yes';msg('Imported '+imported.length+' dates. Review and save the calendar.');
    }catch(err){msg(err.message,true)}
  }
 });
@@ -338,7 +341,7 @@ $('screen').addEventListener('click',async e=>{
  if(action==='generate-dates'){
    const generated=generateDates({start:$('term-start').value,end:$('term-end').value,weekdays:[...document.querySelectorAll('[name=weekday]:checked')].map(x=>Number(x.value)),excluded:$('excluded').value.split(/\r?\n/)});
    $('dates').value=[...new Set([...$('dates').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),...generated])].sort().join('\n');
-   msg('Generated '+generated.length+' teaching dates. Review the date list and save.');
+   $('calendar-form').dataset.dirty='yes';msg('Generated '+generated.length+' teaching dates. Review the date list and save.');
  }
  if(action.startsWith('assistant-')&&remote&&activeCourse===DSA_ID){
    const read=()=>readSessionPlan(new FormData($('session-form')));
@@ -395,12 +398,19 @@ $('screen').addEventListener('click',async e=>{
    msg('Lesson template prepared. Review every field before approving.');
  }
  if(action==='sample'){
+   if($('calendar-form'))$('calendar-form').dataset.dirty='yes';
    const dates=[];const d=new Date();for(let i=1;dates.length<12;i++){const n=new Date(d);n.setDate(d.getDate()+i);if([1,3,5].includes(n.getDay()))dates.push([n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-'))}
    $('dates').value=dates.join('\n');msg('Example dates filled; review and save to use them.');
  }
  if(action==='discard-draft'){
    if(!globalThis.confirm('Discard this saved draft? Its teaching date will remain available.'))return;
    await save(discardDraft(data(),b.dataset.date));draft=null;render();msg('Saved draft discarded. Teaching date retained.');
+ }
+ if(['adjust-date','cancel'].includes(action)&&$('calendar-form')?.dataset.dirty)throw Error('Save your calendar edits before changing an individual date.');
+ if(action==='adjust-date'){
+   const target=$('change-to').value,from=$('change-from').value;
+   await save(changeDate(data(),target,from));date=target;draft=null;answer=null;resetPractice();render();
+   msg('Section '+section+' · '+(from?'Moved '+from+' to ':'Added ')+target+'.');
  }
  if(action==='cancel'){await save(toggleCancellation(data(),b.dataset.date));draft=null;answer=null;resetPractice();render();msg('Calendar updated. Remaining capacity has been recalculated.')}
  if(action==='suggest'){draft=suggest(data(),date,topics());if(draft.topicIds.length)draft={...draft,...prepared(draft.topicIds,draft.language)};render();msg('Suggested draft prepared. Review and modify before approval.')}
@@ -415,8 +425,7 @@ $('screen').addEventListener('submit',async e=>{
    const {updated,target}=configure(store,activeCourse,{section,first,count:Number($('group-count').value),
      names:$('group-labels').value,term:$('term-name').value,strength:Number($('group-size').value)||null});
    if(first&&target!==section)throw Error('Switch to a retained section before adding a date.');
-   const nextStore=needsSetup()?setProfile(updated,activeCourse,readProfile('profile',profile().domain)):updated;
-   await persist(nextStore);section=target;date=first;draft=null;answer=null;resetPractice();move('overview');
+   await persist(updated);section=target;date=first;draft=null;answer=null;resetPractice();move('overview');
    msg(first?'Semester saved. Choose Prepare lesson or plan with your assistant.':'Semester saved. Add teaching dates in Academic calendar when ready.');return;
  }
  if(f.id==='profile-form'){
@@ -430,7 +439,10 @@ $('screen').addEventListener('submit',async e=>{
    const duration=Number($('duration').value);
    if(!Number.isInteger(duration)||duration<30||duration>120)throw new Error('Class duration must be 30–120 minutes.');
    if(duration!==data().duration&&Object.values(data().plans).some(p=>p.state==='approved'||p.state==='draft'))throw new Error('Retain the existing duration while draft or approved sessions exist.');
-   await save({...setDates(data(),$('dates').value.split(/\r?\n/)),duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
+   const timetable={start:$('term-start').value,end:$('term-end').value,time:$('usual-time').value,days:[...document.querySelectorAll('[name=weekday]:checked')].map(x=>Number(x.value)),excluded:$('excluded').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   if(timetable.start&&timetable.end&&timetable.start>timetable.end)throw Error('Check the semester dates.');
+   if(timetable.excluded.length)importDates(timetable.excluded.join('\n'));
+   await save({...setDates(data(),$('dates').value.split(/\r?\n/)),timetable,duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
  }
  if(f.id==='session-form'){
    const plan=readSessionPlan(fd);
@@ -442,4 +454,7 @@ $('screen').addEventListener('submit',async e=>{
  }catch(err){msg(err.message,true)}
 });
 document.addEventListener?.('keydown',e=>{if(view!=='projector'||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;if(e.key==='Escape'){e.preventDefault();move('session');$('present-launch')?.focus();}else if(['ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){e.preventDefault();slideIndex+=e.key==='ArrowRight'?1:-1;render();$('slide-content')?.focus();}});
-if(needsSetup())move('setup');else render();
+if(needsSetup())onboard(store,persist,next=>{
+ activeCourse=next.activeCourse;restoreSection();move('overview');
+ msg('Setup saved. '+(next.assistantChoice?'Open Plan with Claude or ChatGPT to connect '+next.assistantChoice+' for a scheduled date.':'You can adjust each section in Academic calendar.'));
+});else render();
