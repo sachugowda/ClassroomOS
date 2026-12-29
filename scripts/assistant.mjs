@@ -1,4 +1,5 @@
-// One short-lived exchange per faculty session. No provider keys or workspace writes.
+// A separate faculty opt-in permits one create-only private draft.
+import {planningTools,planningSettings,planCall} from './planning.mjs';
 import {randomBytes,createHash} from 'node:crypto';
 import {body,json} from './live-api.mjs';
 import {deny,digest} from './identity.mjs';
@@ -53,7 +54,8 @@ function invoke(link,params){
  }catch{return result('Invalid package. Use the exact brief schema, topic order and non-empty fields up to 4000 characters.',true);}
 }
 const versions=['2025-11-25','2025-06-18','2025-03-26'];
-function rpc(res,msg,link){
+async function rpc(res,msg,link,db,actor,active){
+ const planning=link.settings.mode==='planning';
  const {method,params,id}=msg;
  const fail=(code,message)=>json(res,200,{jsonrpc:'2.0',id:id??null,error:{code,message}});
  if(msg.jsonrpc!=='2.0'||typeof method!=='string'||(id!==undefined&&!['string','number'].includes(typeof id)))return fail(-32600,'Invalid Request');
@@ -64,8 +66,8 @@ function rpc(res,msg,link){
    result={protocolVersion:versions.includes(params?.protocolVersion)?params.protocolVersion:versions[0],
     capabilities:{tools:{}},serverInfo:{name:'classroomos-faculty',version:'0.1.0'}};break;
   case 'ping':result={};break;
-  case 'tools/list':result={tools};break;
-  case 'tools/call':result=invoke(link,params);break;
+  case 'tools/list':result={tools:planning?planningTools(tools[1].inputSchema):tools};break;
+  case 'tools/call':result=planning?await planCall(db,actor,link,params?.name,params?.arguments??{},active,formats):invoke(link,params);break;
   default:return fail(-32601,'Method not found');
  }
  json(res,200,{jsonrpc:'2.0',id,result});
@@ -110,8 +112,9 @@ export function assistant(db,now=Date.now){
     return json(res,200,{redirect:url.href});
    }
    if(input.action==='stop'){revoke(id);return json(res,200,{active:false});}
-   if(input.action!=='share')deny('Unknown action.');
-   const settings=briefSettings(input);
+   if(!['share','plan'].includes(input.action))deny('Unknown action.');
+   const settings=input.action==='plan'?await planningSettings(db,actor,input):briefSettings(input);
+   if(current(id)!==link)deny('Connection changed. Try again.',409);
    if(links.size>=16&&!link)deny('Too many active lesson connections.',429);
    link={settings,id:random(),expires:now()+1800000,session:id};
    revoke(id);
@@ -121,7 +124,7 @@ export function assistant(db,now=Date.now){
    links.set(key,link);
   }else if(req.method!=='GET'||path!=='/api/assistant')return json(res,405,{error:'Method unavailable.'});
   json(res,200,link?{active:true,linkId:link.id,settings:link.settings,expires:link.expires,
-   connected:Boolean(link.token),proposal:link.proposal}:{active:false});
+   connected:Boolean(link.token),saved:link.saved,proposal:link.proposal}:{active:false});
  }
  async function external(req,res,path,origin){
   sweep();
@@ -137,7 +140,8 @@ export function assistant(db,now=Date.now){
   if(path==='/mcp'){
    const bearer=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/i)?.[1];
    const link=bearer&&[...links.values()].find(l=>l.token===digest(bearer));
-   if(!link||current(link.session)!==link||(await db.identify(link.session))?.role!=='faculty'){
+   const actor=link&&await db.identify(link.session);
+   if(!link||current(link.session)!==link||actor?.role!=='faculty'){
     res.setHeader('WWW-Authenticate','Bearer resource_metadata="'+origin+'/.well-known/oauth-protected-resource/mcp", scope="'+scope+'"');
     return json(res,401,{error:'invalid_token'});
    }
@@ -145,7 +149,7 @@ export function assistant(db,now=Date.now){
    if(req.headers['mcp-protocol-version']&&!versions.includes(req.headers['mcp-protocol-version']))return json(res,400,{error:'Unsupported MCP version.'});
    const msg=await body(req,300000);
    if(current(link.session)!==link)return json(res,401,{error:'invalid_token'});
-   return rpc(res,msg,link);
+   return await rpc(res,msg,link,db,actor,()=>current(link.session)===link);
   }
   if(req.method!=='POST')return json(res,405,{error:'Use POST.'});
   if(path==='/oauth/register'){

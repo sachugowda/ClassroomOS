@@ -9,6 +9,7 @@ export async function linkRequest(input,path='/api/assistant'){
  return data;
 }
 export function description(s){
+ if(s.mode==='planning')return 'Section '+s.section+' · '+s.date+' · '+formats[s.format];
  return 'Section '+s.section+' · '+s.date+' · '+s.ids.map(id=>topics.find(t=>t.id===id).title).join(' + ')+
   ' · '+s.duration+' min · '+s.language+' · '+formats[s.format]+' · '+s.pedagogy+' · '+s.autonomy;
 }
@@ -41,6 +42,7 @@ export async function exchange(action,settings,saveFirst){
   const data=await linkRequest(action==='check'?undefined:{action,...settings});
   if(!panel.isConnected)return;
   if(!data.active){tell(action==='stop'?'Sharing stopped.':'No active brief. Share a lesson to begin.');return;}
+  if(data.settings.mode==='planning'){tell('Go to Today → Plan with Claude or ChatGPT → Check and open draft.');return;}
   const until=new Date(data.expires).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   const summary=description(data.settings)+' · Expires at '+until+'. ';
   if(Object.keys(data.settings).some(k=>JSON.stringify(data.settings[k])!==JSON.stringify(settings[k]))){

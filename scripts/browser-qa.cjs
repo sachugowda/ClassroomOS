@@ -497,6 +497,56 @@ async function scenario(browser,name,viewport,teacher=null){
       assert.equal(await page.locator('#lesson-save-state').innerText(),'Saved · approved');
       assert.equal(await page.locator('#package-0-slides').inputValue(),'Section B editor exercise');
       await check('section-b-after-login');
+      await page.getByRole('button',{name:'Course setup',exact:true}).click();
+      await page.fill('#group-count','4');
+      await page.fill('#group-labels','CSE 1, CSE 2, IT, Lab');
+      await page.fill('#term-name','Spring');
+      await page.fill('#group-size','90');
+      await check('semester-setup');
+      await page.getByRole('button',{name:'Save semester'}).click();
+      await page.selectOption('#section','D');
+      await page.getByRole('button',{name:'Course setup',exact:true}).click();
+      const target=dateAfter(21);
+      await page.fill('#first-date',target);
+      await page.getByRole('button',{name:'Save semester'}).click();
+      await page.getByText(/Plan with Claude or ChatGPT/).click();
+      assert.equal(await page.inputValue('#plan-date'),target);
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Share section plan'}).click();
+      await page.locator('#plan-status').filter({hasText:'Authorize'}).waitFor();
+      await check('plan-with-assistant');
+      // Local synthetic OAuth client. Never navigate to an external callback.
+      const {createHash,randomBytes}=require('node:crypto');
+      const verifier=randomBytes(32).toString('base64url');
+      const client_id='classroomos-claude',redirect_uri='https://claude.ai/api/mcp/auth_callback';
+      const request=page.context().request;
+      const {linkId}=await (await request.get(base+'/api/assistant')).json();
+      const consent={client_id,redirect_uri,response_type:'code',state:'test',code_challenge_method:'S256',
+        code_challenge:createHash('sha256').update(verifier).digest('base64url')};
+      const review=await context.newPage();
+      await review.goto(base+'/authorize?'+new URLSearchParams(consent));
+      await review.getByText(/one private draft/).waitFor({timeout:5000});
+      await review.close();
+      const {redirect}=await (await request.post(base+'/api/assistant/authorize',{headers:{origin:base},data:{linkId,...consent}})).json();
+      const {access_token}=await (await request.post(base+'/oauth/token',{form:{client_id,redirect_uri,
+        code_verifier:verifier,grant_type:'authorization_code',code:new URL(redirect).searchParams.get('code')}})).json();
+      const {topics}=await import(root+'/src/curriculum.mjs');
+      const {buildPackage}=await import(root+'/src/faculty-studio.mjs');
+      const {items}=buildPackage(['stacks','adt'],topics,{domain:'programming',pedagogy:'hands-on'});
+      const response=await request.post(base+'/mcp',{headers:{authorization:'Bearer '+access_token},
+        data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'save_lesson_draft',arguments:{date:target,schemaVersion:1,items}}}});
+      assert.equal((await response.json()).result.isError,false);
+      await page.getByRole('button',{name:'Check and open draft'}).click();
+      await page.locator('#lesson-save-state').filter({hasText:'Saved · draft'}).waitFor();
+      assert.equal(await page.inputValue('#package-0-slides'),items[0].slides);
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Approve session'}).click();
+      await page.getByText(/Session approved/).waitFor();
+      assert.equal(await page.locator('[data-action=launch-live]').count(),0);
+      await page.reload();
+      await page.locator('.spotlight').waitFor();
+      assert.equal(await page.inputValue('#section'),'D');
+      assert.equal(await page.locator('#section option:checked').innerText(),'D · Lab');
     }
     assert.deepEqual(errors,[],name+' page JS errors');
   }catch(err){

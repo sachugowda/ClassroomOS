@@ -48,6 +48,6 @@ export function accountWorkspace(){
    }
    return current;
   },
-  check:()=>request(null,true),save:request
+  reload:()=>request(),check:()=>request(null,true),save:request
  };
 }

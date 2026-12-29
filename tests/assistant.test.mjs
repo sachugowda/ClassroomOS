@@ -102,3 +102,69 @@ test('replacement and sign-out revoke existing assistant grants',async t=>{
  await request('/api/logout',{},faculty);
  await second('ping',{},401);
 });
+
+import {makeSection,setDates} from '../src/planner.mjs';
+import {configure,activeKeys} from '../src/sections.mjs';
+import {defaultProfile,DSA_ID} from '../src/course-profile.mjs';
+
+const sample={A:makeSection(),B:setDates(makeSection(),['2027-01-20','2027-01-21']),C:makeSection(),dsaProfile:{...defaultProfile,notes:'OPTIONAL_PREFERENCE'}};
+const planning={action:'plan',section:'B',date:'2027-01-20',today:'2027-01-19',format:'paper'};
+const lesson={date:planning.date,schemaVersion:1,items:buildPackage(settings.ids,topics,defaultProfile).items};
+
+test('semester setup adds independent planning sections and never hides an existing calendar',()=>{
+ const params={count:5,names:'CSE, IT',term:'Spring',strength:90,first:'',section:'A'};
+ const {updated}=configure(sample,DSA_ID,params);
+ assert.deepEqual(activeKeys(updated),['A','B','C','D','E']);
+ assert.notEqual(updated.D,updated.E);
+ assert.equal(sample.D,undefined);
+ assert.throws(()=>configure(sample,DSA_ID,{...params,count:1,names:''}),/scheduled/);
+ assert.throws(()=>configure(sample,DSA_ID,{...params,count:27}));
+ assert.throws(()=>configure(sample,DSA_ID,{...params,count:0}));
+ const next=configure(updated,DSA_ID,{...params,section:'E',first:'2027-02-10'}).updated;
+ assert.deepEqual(next.E.dates,['2027-02-10']);
+ assert.deepEqual(next.B.dates,sample.B.dates);
+ assert.deepEqual(updated.E.dates,[]);
+});
+
+test('section planning can save one persistent private draft without access to unrelated data',async t=>{
+ const {faculty,request,authorize,student}=await fixture(t);
+ const document=structuredClone(sample);
+ document.A.dates=['2027-03-01'];document.B.materials=['SECRET_MATERIAL'];
+ await request('/api/workspace',{revision:0,document},faculty);
+ await request('/api/assistant',planning,student,403);
+ await request('/api/assistant',{...planning,date:'2027-03-01'},faculty,400);
+ const rpc=await authorize(await request('/api/assistant',planning,faculty));
+ const call=(name,args={})=>rpc('tools/call',{name,arguments:args}).then(r=>r.result);
+ assert.deepEqual((await rpc('tools/list')).result.tools.map(t=>t.name),['get_next_class','get_lesson_brief','save_lesson_draft']);
+ const summary=(await call('get_next_class')).content[0].text;
+ assert.equal(JSON.parse(summary).nextClass.date,planning.date);
+ assert.doesNotMatch(summary,/learner|2027-03-01|SECRET_MATERIAL|OPTIONAL_PREFERENCE/);
+ const brief=(await call('get_lesson_brief',{topicIds:settings.ids})).content[0].text;
+ assert.match(brief,/Stacks/);assert.doesNotMatch(brief,/SECRET_MATERIAL|OPTIONAL_PREFERENCE/);
+ for(const [name,input] of [['approve',lesson],['save_lesson_draft',{...lesson,date:'2027-01-21'}],['save_lesson_draft',{...lesson,section:'A'}],['save_lesson_draft',{...lesson,items:[]}]]){
+  assert.equal((await call(name,input)).isError,true);
+ }
+ const results=await Promise.all([call('save_lesson_draft',lesson),call('save_lesson_draft',lesson)]);
+ assert.equal(results.filter(r=>!r.isError).length,1);
+ assert.equal((await request('/api/assistant',undefined,faculty)).saved,true);
+ await request('/api/assistant',{action:'stop'},faculty);
+ await rpc('tools/list',{},401);
+ const saved=await request('/api/workspace',undefined,faculty);
+ assert.equal(saved.revision,2);
+ const plan=saved.document.B.plans[planning.date];
+ assert.equal(plan.state,'draft');assert.equal(plan.resourceFormat,'paper');
+ assert.deepEqual(plan.lessonPackage.items,lesson.items);
+ assert.deepEqual(saved.document.A,document.A);
+ await request('/api/assistant',planning,faculty,400);
+});
+test('planning only shares opted-in preferences and fails closed on concurrent faculty edits',async t=>{
+ const {faculty,request,authorize}=await fixture(t);
+ await request('/api/workspace',{revision:0,document:sample},faculty);
+ const rpc=await authorize(await request('/api/assistant',{...planning,preferences:true},faculty));
+ const result=await rpc('tools/call',{name:'get_next_class'});
+ assert.match(result.result.content[0].text,/OPTIONAL_PREFERENCE/);
+ await request('/api/workspace',{revision:1,document:sample},faculty);
+ const save=await rpc('tools/call',{name:'save_lesson_draft',arguments:lesson});
+ assert.equal(save.result.isError,true);
+ assert.deepEqual((await request('/api/workspace',undefined,faculty)).document.B.plans,{});
+});

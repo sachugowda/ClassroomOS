@@ -1,3 +1,4 @@
+import {activeKeys} from './sections.mjs';
 const paths={
  layers:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
  today:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h3',
@@ -14,12 +15,12 @@ export const icon=k=>'<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" 
 export const escapeText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const format=(date,options)=>new Date(date+'T12:00:00').toLocaleDateString('en-GB',options);
 const esc=escapeText;
-export function todayPage({s,next,section,topicName,coverage,capacity,ready}){
+export function todayPage({s,next,section,topicName,coverage,capacity,ready,canLaunch=true}){
  const plan=s.plans[next],phases=plan?.phases??[];
  const upcoming=s.dates.filter(d=>d>next&&!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed').slice(0,3);
  const title=p=>p?.topicIds.map(topicName).join(' & ')||'Choose lesson topics';
  const badge=p=>p?.state==='approved'?'<span class="approved">'+icon('check')+'Approved</span>':p?'Draft':'Unplanned';
- const launch=ready?'<button class="primary" data-action="today-live">'+icon('play')+'Open classroom</button>':'';
+ const launch=ready&&canLaunch?'<button class="primary" data-action="today-live">'+icon('play')+'Open classroom</button>':'';
  return '<section class="spotlight" data-next="'+esc(next)+'">'+(next?
   '<div class="flex items-center justify-between gap-3"><div class="flex items-center gap-3"><b class="accent">Next class</b><time datetime="'+next+'">'+format(next,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</time></div><span class="small">'+badge(plan)+'</span></div>'+
   '<h2>'+esc(title(plan))+'</h2><p>Section '+section+' &nbsp; · &nbsp; '+s.duration+' min'+(phases.length?' &nbsp; · &nbsp; '+phases.length+' lesson stages':'')+'</p>'+
@@ -37,7 +38,7 @@ export function todayPage({s,next,section,topicName,coverage,capacity,ready}){
 
 // Use the last saved section when possible. Older workspaces have no section preference.
 export function startingSection(sections,today){
- const keys=['A','B','C'];
+ const keys=activeKeys(sections);
  const next=key=>sections[key].dates.find(d=>d>=today&&!sections[key].cancelled.includes(d)&&sections[key].plans[d]?.state!=='completed');
  const upcoming=keys.filter(next).sort((a,b)=>next(a).localeCompare(next(b)));
  const available=upcoming.length?upcoming:keys.filter(k=>sections[k].dates.some(d=>!sections[k].cancelled.includes(d)));
@@ -45,10 +46,11 @@ export function startingSection(sections,today){
 }
 
 export function classFinder(sections,topicName){
- const rows=['A','B','C'].flatMap(key=>sections[key].dates.filter(d=>!sections[key].cancelled.includes(d))
+ const keys=activeKeys(sections);
+ const rows=keys.flatMap(key=>sections[key].dates.filter(d=>!sections[key].cancelled.includes(d))
   .map(date=>({date,key,plan:sections[key].plans[date]}))).sort((a,b)=>a.date.localeCompare(b.date));
  if(!rows.length)return '';
- return '<details class="planning"><summary>All classes · Sections A, B and C ('+rows.length+')</summary>'+
+ return '<details class="planning"><summary>All classes · Sections '+new Intl.ListFormat('en').format(keys).replace(', and ',' and ')+' ('+rows.length+')</summary>'+
   rows.map(({date,key,plan})=>'<button type="button" class="agenda coming" data-action="open-class" data-section="'+key+'" data-date="'+esc(date)+'">'+
    '<span>Section '+key+' · '+esc(date)+'</span><span class="flex-1">'+esc(plan?.topicIds.map(topicName).join(' & ')||'Calendar only')+
    '</span><span class="small">'+esc(plan?.state??'No saved lesson')+'</span></button>').join('')+'</details>';
