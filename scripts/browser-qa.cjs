@@ -144,7 +144,7 @@ async function scenario(browser,name,viewport,teacher=null){
         await other.getByText(/Copied from Section A/).waitFor();
         assert.equal(await other.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
         await page.getByRole('button',{name:'Save draft'}).click();
-        await page.getByText(/Version 3/).waitFor();
+        await page.getByText(/Version 4$/).waitFor(); // Semester, calendar and two draft saves.
         await other.getByRole('button',{name:'Save draft'}).click();
         await other.getByText(/Another tab or device/).waitFor();
       }finally{await second.close();}
