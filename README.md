@@ -28,9 +28,17 @@ Keep disabled for free rehearsals. Before enabling on PostgreSQL, apply [the quo
 
 Faculty must confirm each request. The server sends predefined topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
 
+## Guided setup and timetable
+
+On first sign-in, choose the DSA template or create a course. A custom syllabus uses formatted text (Module | Topic | minutes). An HTTPS URL is a reference only. Continue and Back save checkpoints to your account. Save for later stores the current step, including partially completed fields.
+
+Set a semester and sections. Enter the academic date range and holidays once (YYYY-MM-DD, one per line or single-column CSV). Pick weekdays and an optional usual start time for each section. Check the preview counts before continuing. To defer scheduling, leave the date range, holidays and weekdays blank. Set your teaching preferences and finish. Choosing an assistant records a preference. Authorize it separately for a lesson.
+
+On **Academic calendar**, choose the section first. Add a new date or select a class to move with its materials. One class per date per section is supported. Cancel class keeps the lesson available to restore. Completed lessons stay fixed. Weekly generation adds dates to the review list. Review before saving, especially when changing a recurring timetable. Holidays affect generation, and previously saved dates remain until explicitly changed.
+
 ## Faculty trial with one DSA class
 
-1. In **Course setup**, select CSE-2004. Enter the semester, number of sections, optional labels and expected size. Add a teaching date to the selected section. Save the semester. Use the calendar for additional dates. Each section retains its own coverage. Sections beyond A–C are for faculty preparation and presentation only.
+1. Use the DSA template during guided setup. Returning faculty can edit preferences in **Course setup**. Enter the semester, number of sections, optional labels and expected size. Add a teaching date to the selected section. Save the semester. Use the calendar for additional dates. Each section retains its own coverage. Sections beyond A–C are for faculty preparation and presentation only.
 2. On **Today**, use **Prepare lesson** to work manually. For conversational planning on the authenticated pilot, expand **Plan with Claude or ChatGPT**. Select an empty upcoming date and classroom format. Leave personal notes unchecked unless you want to share your teaching preferences. Never include student information.
 3. Choose **Share section plan** and authorize the displayed MCP endpoint in the same browser profile. Reconnect and refresh tools when switching modes. The assistant can read the section letter, up to 12 upcoming and four completed class dates and their topic IDs, the target date, DSA syllabus, recorded coverage and teaching settings. It cannot read existing lesson text or rosters.
 4. Try “Call get_next_class. What should we teach next? Discuss two topics with me, then use get_lesson_brief for slides, examples, hands-on activities and exit questions. Wait for my approval before using save_lesson_draft.” Ask it to save when ready. The grant permits one private draft on the selected date. Any intervening workspace save requires sharing again.

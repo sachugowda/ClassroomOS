@@ -68,6 +68,36 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.locator('#password').fill(teacher.password);
       await page.locator('#password').press('Enter');
       await page.waitForURL(base+'/');
+    }
+    await page.goto(base);
+    if(teacher){
+      const advance=()=>page.getByRole('button',{name:'Continue',exact:true}).click();
+      await page.getByRole('heading',{name:'Choose your course'}).waitFor();
+      assert.equal(await page.locator('aside').isVisible(),false);
+      assert.equal(await page.locator('[name=kind]:checked').count(),0);
+      await check('first-login');
+      await page.check('[value=template]');
+      await advance();
+      await page.fill('[name=term]','First semester');
+      await page.fill('[name=size]','90');
+      await page.getByText('Save for later').click();
+      await page.getByText(/resume here later/).waitFor();
+      await page.reload();
+      await page.locator('[name=term]').waitFor();
+      assert.equal(await page.inputValue('[name=term]'),'First semester');
+      await advance();
+      await page.locator('[name=start]').waitFor();
+      await check('timetable');
+      await advance();
+      await page.fill('[name=notes]','Build a campus queue.');
+      await advance();
+      await page.getByRole('button',{name:'Finish setup'}).click();
+      await page.getByText(/Setup saved/).waitFor();
+      await page.reload();
+      await page.getByRole('heading',{name:'Today'}).waitFor();
+      await page.getByRole('button',{name:'Course setup',exact:true}).click();
+      assert.equal(await page.inputValue('#profile-notes'),'Build a campus queue.');
+      assert.equal(await page.inputValue('#group-size'),'90');
       await page.getByRole('link',{name:'Roster'}).click();
       await page.locator('#name').fill('student_'+name);
       await page.getByRole('button',{name:'Create student login'}).click();
@@ -75,22 +105,7 @@ async function scenario(browser,name,viewport,teacher=null){
       studentPassword=(await page.locator('#secret').innerText()).split(' / ')[1];
       await page.locator('#dismiss').click();
       await page.locator('#students').getByText('student_'+name,{exact:true}).waitFor();
-    }
-    await page.goto(base);
-    if(teacher){
-      await page.getByRole('heading',{name:'Welcome to ClassroomOS'}).waitFor();
-      await check('first-login');
-      await page.fill('#term-name','First semester');
-      await page.fill('#group-size','90');
-      await page.getByText('Teaching preferences · optional').click();
-      await page.fill('#profile-notes','Build a campus queue.');
-      await page.getByRole('button',{name:'Save semester'}).click();
-      await page.getByText(/Semester saved/).waitFor();
-      await page.reload();
-      await page.getByRole('heading',{name:'Today'}).waitFor();
-      await page.getByRole('button',{name:'Course setup',exact:true}).click();
-      assert.equal(await page.inputValue('#profile-notes'),'Build a campus queue.');
-      assert.equal(await page.inputValue('#group-size'),'90');
+      await page.goto(base);
       await page.getByRole('button',{name:'Today',exact:true}).click();
     }
     await page.getByRole('heading',{name:'Today'}).waitFor();
@@ -143,8 +158,9 @@ async function scenario(browser,name,viewport,teacher=null){
         await other.getByRole('button',{name:'Copy into draft'}).click();
         await other.getByText(/Copied from Section A/).waitFor();
         assert.equal(await other.locator('#objectives').inputValue(),'Explain FIFO using a synthetic classroom queue.');
+        const before=Number((await page.locator('.workspace-status').innerText()).split('Version ')[1]);
         await page.getByRole('button',{name:'Save draft'}).click();
-        await page.getByText(/Version 4$/).waitFor(); // Semester, calendar and two draft saves.
+        await page.getByText(new RegExp('Version '+(before+1)+'$')).waitFor();
         await other.getByRole('button',{name:'Save draft'}).click();
         await other.getByText(/Another tab or device/).waitFor();
       }finally{await second.close();}
@@ -563,6 +579,21 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.locator('.spotlight').waitFor();
       assert.equal(await page.inputValue('#section'),'D');
       assert.equal(await page.locator('#section option:checked').innerText(),'D · Lab');
+      await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
+      await page.selectOption('#change-from',target);
+      await page.fill('#change-to',dateAfter(22));
+      await page.click('[data-action=adjust-date]');
+      await page.getByText(/Moved 20/).waitFor();
+      await page.fill('#change-to',dateAfter(23));
+      await page.click('[data-action=adjust-date]');
+      await page.getByText(/Added 20/).waitFor();
+      await page.click('[data-action=cancel][data-date="'+dateAfter(23)+'"]');
+      await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
+      await page.reload();
+      await page.getByRole('button',{name:'Session studio',exact:true}).click();
+      assert.equal(await page.inputValue('#session-date'),dateAfter(22));
+      assert.equal(await page.inputValue('#package-0-slides'),items[0].slides);
+
     }
     assert.deepEqual(errors,[],name+' page JS errors');
   }catch(err){

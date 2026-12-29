@@ -23,7 +23,7 @@ export function todayPage({s,next,section,topicName,coverage,capacity,ready,canL
  const launch=ready&&canLaunch?'<button class="primary" data-action="today-live">'+icon('play')+'Open classroom</button>':'';
  return '<section class="spotlight" data-next="'+esc(next)+'">'+(next?
   '<div class="flex items-center justify-between gap-3"><div class="flex items-center gap-3"><b class="accent">Next class</b><time datetime="'+next+'">'+format(next,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</time></div><span class="small">'+badge(plan)+'</span></div>'+
-  '<h2>'+esc(title(plan))+'</h2><p>Section '+section+' &nbsp; · &nbsp; '+s.duration+' min'+(phases.length?' &nbsp; · &nbsp; '+phases.length+' lesson stages':'')+'</p>'+
+  '<h2>'+esc(title(plan))+'</h2><p>Section '+section+(s.timetable?.time?' · '+esc(s.timetable.time):'')+' &nbsp; · &nbsp; '+s.duration+' min'+(phases.length?' &nbsp; · &nbsp; '+phases.length+' lesson stages':'')+'</p>'+
   '<div class="actions">'+launch+'<button class="'+(ready?'secondary':'primary')+'" data-action="studio">'+icon('edit')+(plan?'Edit lesson':'Prepare lesson')+'</button>'+
   (ready?'<button class="secondary" data-action="today-preview">'+icon('screen')+'Preview slides</button>':'')+'</div>':
   '<b class="accent">Next class</b><h2>Plan your next class</h2><p>Add teaching dates for Section '+section+' to begin preparing a lesson.</p><div class="actions"><button class="primary" data-action="calendar">'+icon('plus')+'Add teaching dates</button></div>')+

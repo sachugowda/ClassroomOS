@@ -39,7 +39,7 @@ function node(){
  };
 }
 async function mount(t,persistence){
- const nodes=Object.fromEntries(['notice','screen','section','view-title','nav'].map(k=>[k,node()]));
+ const nodes=Object.fromEntries(['notice','screen','section','view-title','nav','term-start','term-end','usual-time','excluded'].map(k=>[k,node()]));
  const globals={
   document:{
    getElementById(id){return nodes[id]??null;},
