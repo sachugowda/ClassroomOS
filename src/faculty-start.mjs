@@ -3,7 +3,7 @@ import {activeKeys} from './sections.mjs';
 import {remainingDates} from './planner.mjs';
 import {linkRequest} from './assistant-link.mjs';
 
-export function sectionSetup(s,section){
+export function sectionSetup(s,section,preferences=''){
  return `<section class="card"><h2>Set up your semester</h2>
  <p class="small">Prepare once and reuse across sections. Each section keeps its own dates and coverage.</p>
  <form id="sections-form">
@@ -13,6 +13,7 @@ export function sectionSetup(s,section){
  <label>Expected students per section<input class="full" type="number" id="group-size" min="1" max="9999" placeholder="90" value="${esc(s.expectedSize)}"></label></div>
  <label for="first-date">Add a teaching date for Section ${section} (optional)</label><input class="full" type="date" id="first-date">
  <p class="small">Use the section selector to switch. A–C support the DSA student pilot. Additional sections support faculty planning and presentations only.</p>
+ ${preferences?'<details><summary>Teaching preferences · optional</summary>'+preferences+'</details>':''}
  <div class="actions"><button class="primary">Save semester</button></div></form></section>`;
 }
 export function planningPanel(s,section,today){

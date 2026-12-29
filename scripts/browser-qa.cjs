@@ -77,6 +77,22 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.locator('#students').getByText('student_'+name,{exact:true}).waitFor();
     }
     await page.goto(base);
+    if(teacher){
+      await page.getByRole('heading',{name:'Welcome to ClassroomOS'}).waitFor();
+      await check('first-login');
+      await page.fill('#term-name','First semester');
+      await page.fill('#group-size','90');
+      await page.getByText('Teaching preferences · optional').click();
+      await page.fill('#profile-notes','Build a campus queue.');
+      await page.getByRole('button',{name:'Save semester'}).click();
+      await page.getByText(/Semester saved/).waitFor();
+      await page.reload();
+      await page.getByRole('heading',{name:'Today'}).waitFor();
+      await page.getByRole('button',{name:'Course setup',exact:true}).click();
+      assert.equal(await page.inputValue('#profile-notes'),'Build a campus queue.');
+      assert.equal(await page.inputValue('#group-size'),'90');
+      await page.getByRole('button',{name:'Today',exact:true}).click();
+    }
     await page.getByRole('heading',{name:'Today'}).waitFor();
     await check('overview');
     await page.getByRole('button',{name:'Academic calendar',exact:true}).click();
