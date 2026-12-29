@@ -170,12 +170,21 @@ function profileFields(p,prefix,creating=false){
  return (creating?'<label for="'+prefix+'-domain">Course type</label><select class="full" id="'+prefix+'-domain"><option value="general">General / non-programming</option><option value="programming">Programming / computing</option></select>':'')+
  '<label for="'+prefix+'-pedagogy">Teaching approach</label><select class="full" id="'+prefix+'-pedagogy">'+selectOptions(pedagogies,p.pedagogy)+'</select><p class="small">For DSA, we recommend hands-on and problem-led exploration. For other subjects, choose an approach that fits the learning goals. This is a recommendation, not an AI inference.</p><label for="'+prefix+'-autonomy">Student guidance</label><select class="full" id="'+prefix+'-autonomy">'+selectOptions(autonomyOptions,p.autonomy)+'</select><label for="'+prefix+'-notes">Teaching preferences</label><textarea id="'+prefix+'-notes" maxlength="4000" placeholder="Examples, teaching strategies, accessibility preferences">'+esc(p.notes)+'</textarea>';
 }
+function needsSetup(){
+ return remote && !store.sectionCount && !Object.keys(store.customCourses??{}).length &&
+  activeKeys(store).every(key=>!store[key].dates.length && !Object.keys(store[key].plans).length);
+}
 function setup(){
+ const welcome=needsSetup();
  const courses=[[DSA_ID,'CSE-2004 — Data Structures and Algorithms'],...Object.entries(store.customCourses??{}).map(([id,r])=>[id,r.course.code+' — '+r.course.title])];
- return '<section class="card"><h2>Course workspace</h2><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>'+
- sectionSetup(sectionsFor(store,activeCourse),section)+
- '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>'+
- '<section class="card"><h2>Create another course</h2><p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
+ const courseCard=welcome?
+ '<section class="card"><h2>Welcome to ClassroomOS</h2><p>Start with <strong>CSE-2004 · Data Structures and Algorithms</strong>. The syllabus is included. You can also create your own course below.</p><p class="small">Set your sections now. You can add dates later and prepare lessons without connecting an AI account.</p></section>':
+ '<section class="card"><h2>Course workspace</h2><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>';
+ return courseCard+sectionSetup(sectionsFor(store,activeCourse),section,welcome?profileFields(profile(),'profile'):'')+
+ (welcome?'' :
+ '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>')+
+ (welcome?'<details class="card"><summary>Create a different course</summary>':'<section class="card"><h2>Create another course</h2>')+
+ '<p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form>'+(welcome?'</details>':'</section>');
 }
 function readProfile(prefix,domain){return {pedagogy:$(prefix+'-pedagogy').value,autonomy:$(prefix+'-autonomy').value,notes:$(prefix+'-notes').value,domain};}
 const titles={setup:'Course setup',overview:'Today',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview',projector:'Classroom presentation'};
@@ -406,8 +415,9 @@ $('screen').addEventListener('submit',async e=>{
    const {updated,target}=configure(store,activeCourse,{section,first,count:Number($('group-count').value),
      names:$('group-labels').value,term:$('term-name').value,strength:Number($('group-size').value)||null});
    if(first&&target!==section)throw Error('Switch to a retained section before adding a date.');
-   await persist(updated);section=target;date=first;draft=null;answer=null;resetPractice();move('overview');
-   msg('Semester saved. Choose Prepare lesson or plan with your assistant.');return;
+   const nextStore=needsSetup()?setProfile(updated,activeCourse,readProfile('profile',profile().domain)):updated;
+   await persist(nextStore);section=target;date=first;draft=null;answer=null;resetPractice();move('overview');
+   msg(first?'Semester saved. Choose Prepare lesson or plan with your assistant.':'Semester saved. Add teaching dates in Academic calendar when ready.');return;
  }
  if(f.id==='profile-form'){
    await persist(setProfile(store,activeCourse,readProfile('profile',profile().domain)));draft=null;render();msg('Teaching profile saved. Existing plans were retained.');
@@ -432,4 +442,4 @@ $('screen').addEventListener('submit',async e=>{
  }catch(err){msg(err.message,true)}
 });
 document.addEventListener?.('keydown',e=>{if(view!=='projector'||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;if(e.key==='Escape'){e.preventDefault();move('session');$('present-launch')?.focus();}else if(['ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){e.preventDefault();slideIndex+=e.key==='ArrowRight'?1:-1;render();$('slide-content')?.focus();}});
-render();
+if(needsSetup())move('setup');else render();
