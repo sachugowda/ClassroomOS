@@ -12,6 +12,7 @@ document.body.classList.add(faculty?'faculty-room':'learner-room');
 let key='',state=null,busy=false,online=false,tools={},renderedIndex=-2,renderedStatus='',polling=false, generation=0;
 try{key=sessionStorage.getItem(storageKey)||'';}catch{}
 $('faculty-workspace-link').hidden=!faculty;
+if(faculty&&pilot)$('live-notice').insertAdjacentHTML('afterend','<p class="small"><a href="/#edit-syllabus" target="_blank" rel="noopener">Add an optional DSA topic</a> · Opens separately. This live lesson stays unchanged.</p>');
 $('live-title').textContent=faculty?'Faculty live control':'Join classroom';
 const label=s=>({'not-reported':'No report',working:'Working',help:'Needs help',finished:'Finished (reported)',explain:'Explain',practice:'Hands-on practice',independent:'Independent check',waiting:'Waiting',active:'Live',paused:'Paused',ended:'Ended'}[s]??s);
 const notice=(message,error=false)=>{$('live-notice').innerHTML=message?'<div class="notice'+(error?' error':'')+'">'+esc(message)+'</div>':'';};

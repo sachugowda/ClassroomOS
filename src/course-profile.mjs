@@ -38,7 +38,7 @@ export function parseSyllabus(text){
  }
  return modules;
 }
-export function allTopics(course){return course===dsa?dsaTopics:course.modules.flatMap(m=>m.topics.map(([id,title,minutes])=>({id,title,minutes,module:m.id})));}
+export function allTopics(course){return course===dsa?dsaTopics:course.modules.flatMap(m=>m.topics.map(([id,title,minutes,optional])=>({id,title,minutes,module:m.id,...(optional?{optional:true}:{}),...(dsaTopics.some(t=>t.id===id&&t.title!==title)?{renamed:true}:{})})));}
 export function createCourse({code,title,source,syllabus,verified,profile}){
  code=String(code??'').trim();title=String(title??'').trim();source=String(source??'').trim();
  if(!/^[A-Za-z0-9][A-Za-z0-9 -]{0,29}$/.test(code)||!title||title.length>150)throw new Error('Enter a course code (up to 30 characters) and title.');
@@ -48,7 +48,16 @@ export function createCourse({code,title,source,syllabus,verified,profile}){
  const p=validateProfile(profile),modules=parseSyllabus(syllabus);
  return {id,course:{code,title,source,modules},profile:p,sections:Object.fromEntries(['A','B','C'].map(s=>[s,{...makeSection(),language:p.domain==='general'?'Not applicable':'Python'}]))};
 }
-export function courseFor(store,id){return id===DSA_ID?dsa:store.customCourses?.[id]?.course??dsa;}
+export function baseCourse(store,id){return id===DSA_ID?dsa:store.customCourses?.[id]?.course??dsa;}
+export function courseFor(store,id){
+ const base=baseCourse(store,id),outline=sectionsFor(store,id).outline;
+ return outline?{...base,modules:outline.modules}:base;
+}
+export function withOutline(store,id,outline){
+ if(id===DSA_ID)return {...store,outline};
+ const group=store.customCourses[id];
+ return {...store,customCourses:{...store.customCourses,[id]:{...group,sections:{...group.sections,outline}}}};
+}
 export function profileFor(store,id){return id===DSA_ID?store.dsaProfile??defaultProfile:store.customCourses?.[id]?.profile??defaultGeneralProfile;}
 export function sectionsFor(store,id){return id===DSA_ID?store:store.customCourses?.[id]?.sections??store;}
 export function updateSection(store,id,section,next){

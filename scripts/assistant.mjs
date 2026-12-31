@@ -1,3 +1,4 @@
+import {DSA_ID,courseFor,allTopics} from '../src/course-profile.mjs';
 // A separate faculty opt-in permits one create-only private draft.
 import {planningTools,planningSettings,planCall} from './planning.mjs';
 import {randomBytes,createHash} from 'node:crypto';
@@ -15,14 +16,16 @@ const clients=new Map([
 const scope='lesson.draft';
 const random=()=>randomBytes(32).toString('base64url');
 const formats=new Map([['mixed','Phones and laptops'],['paper','Paper or phone notes'],['python','Python lab']]);
-function briefSettings({ids,section,date,duration,language,format,pedagogy,autonomy}){
+function briefSettings({ids,section,date,duration,language,format,pedagogy,autonomy},scopeTopics){
  if(!Array.isArray(ids)||ids.length<1||ids.length>2||new Set(ids).size!==ids.length||
-    ids.some(id=>!topics.some(t=>t.id===id))||!['A','B','C'].includes(section)||!validDate(date)||
+    ids.some(id=>!scopeTopics.some(t=>t.id===id))||!['A','B','C'].includes(section)||!validDate(date)||
     !Number.isInteger(duration)||duration<30||duration>120||!formats.has(format)||
     !['Python','C','C++','Java','JavaScript'].includes(language)||
     !pedagogies.some(([id])=>id===pedagogy)||!autonomyOptions.some(([id])=>id===autonomy))
     deny('Select one or two DSA topics and valid class settings.');
- return {ids,section,date,duration,language,format,pedagogy,autonomy};
+ const titles=ids.map(id=>scopeTopics.find(t=>t.id===id).title);
+ const edited=ids.some((id,i)=>topics.find(t=>t.id===id)?.title!==titles[i]);
+ return {ids,section,date,duration,language,format,pedagogy,autonomy,...(edited?{titles}:{})};
 }
 const itemKeys=['topicId',...ARTIFACT_FIELDS];
 const tools=[
@@ -41,7 +44,7 @@ function invoke(link,params){
  const args=params?.arguments??{};
  if(params?.name==='get_lesson_brief'&&typeof args==='object'&&!Array.isArray(args)&&!Object.keys(args).length){
   const s=link.settings;
-  return result(exportBrief(s.ids,topics,{pedagogy:s.pedagogy,autonomy:s.autonomy,notes:''},course,s.language,s.duration,formats.get(s.format)));
+  return result(exportBrief(s.ids,link.selected,{pedagogy:s.pedagogy,autonomy:s.autonomy,notes:''},course,s.language,s.duration,formats.get(s.format)));
  }
  if(params?.name!=='propose_lesson')return result('Unknown tool or invalid input.',true);
  if(link.proposal)return result('A proposal is already waiting for faculty review.',true);
@@ -49,7 +52,7 @@ function invoke(link,params){
   if(Object.keys(args).some(k=>!['items','schemaVersion'].includes(k))||
      !Array.isArray(args.items)||args.items.some(item=>Object.keys(item).some(k=>!itemKeys.includes(k))))
    throw Error('Unexpected fields.');
-  link.proposal=importPackage(JSON.stringify(args),link.settings.ids,topics);
+  link.proposal=importPackage(JSON.stringify(args),link.settings.ids,link.selected);
   return result('Proposal received. The faculty member must review and approve it in Session Studio.');
  }catch{return result('Invalid package. Use the exact brief schema, topic order and non-empty fields up to 4000 characters.',true);}
 }
@@ -113,10 +116,17 @@ export function assistant(db,now=Date.now){
    }
    if(input.action==='stop'){revoke(id);return json(res,200,{active:false});}
    if(!['share','plan'].includes(input.action))deny('Unknown action.');
-   const settings=input.action==='plan'?await planningSettings(db,actor,input):briefSettings(input);
+   let selected,settings;
+   if(input.action==='plan')settings=await planningSettings(db,actor,input);
+   else{
+    const {document}=await db.loadWorkspace(actor.name);
+    const all=allTopics(courseFor(document??{},DSA_ID));
+    settings=briefSettings(input,all);
+    selected=all.filter(t=>settings.ids.includes(t.id));
+   }
    if(current(id)!==link)deny('Connection changed. Try again.',409);
    if(links.size>=16&&!link)deny('Too many active lesson connections.',429);
-   link={settings,id:random(),expires:now()+1800000,session:id};
+   link={settings,selected,id:random(),expires:now()+1800000,session:id};
    revoke(id);
    const key=digest(id);
    link.timer=setTimeout(()=>{if(links.get(key)===link)links.delete(key);},1800000);

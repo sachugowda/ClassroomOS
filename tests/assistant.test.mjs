@@ -168,3 +168,26 @@ test('planning only shares opted-in preferences and fails closed on concurrent f
  assert.equal(save.result.isError,true);
  assert.deepEqual((await request('/api/workspace',undefined,faculty)).document.B.plans,{});
 });
+
+test('MCP follows approved sharing of the edited syllabus and can draft a supplementary lesson',async t=>{
+ const {faculty,request,authorize}=await fixture(t);
+ const {course}=await import('../src/curriculum.mjs');
+ const id='extra-'+crypto.randomUUID(),title='Simulate campus traffic';
+ const document=structuredClone(sample);
+ document.outline={modules:structuredClone(course.modules),frozen:true};
+ document.outline.modules[0].topics.push([id,title,25,true]);
+ await request('/api/workspace',{revision:0,document},faculty);
+ const brief=await request('/api/assistant',{action:'share',...settings,ids:[id]},faculty);
+ assert.deepEqual(brief.settings.titles,[title]);
+ const one=await authorize(brief);
+ assert.match((await one('tools/call',{name:'get_lesson_brief'})).result.content[0].text,/Simulate campus traffic/);
+ const rpc=await authorize(await request('/api/assistant',planning,faculty));
+ const call=(name,args={})=>rpc('tools/call',{name,arguments:args}).then(r=>r.result);
+ const summary=JSON.parse((await call('get_next_class')).content[0].text);
+ assert.equal(summary.syllabus.find(t=>t.id===id).optional,true);
+ const items=buildPackage([id],[{id,title}],defaultProfile).items;
+ assert.equal((await call('save_lesson_draft',{date:planning.date,schemaVersion:1,items})).isError,false);
+ const saved=(await request('/api/workspace',undefined,faculty)).document;
+ assert.deepEqual(saved.B.plans[planning.date].topicIds,[id]);
+ assert.equal(saved.outline.frozen,true);
+});

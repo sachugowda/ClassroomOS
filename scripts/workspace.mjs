@@ -1,3 +1,5 @@
+import {validateOutline,protectOutline} from '../src/syllabus.mjs';
+import {baseCourse,sectionsFor} from '../src/course-profile.mjs';
 import {codes,activeKeys} from '../src/sections.mjs';
 import {validDate,saveDraft} from '../src/planner.mjs';
 import {validateProfile,allTopics,DSA_ID,courseFor} from '../src/course-profile.mjs';
@@ -44,6 +46,7 @@ export function validateWorkspace(input){
    check(Object.entries(o).every(([k,v])=>k==='step'||typeof v==='boolean'||typeof v==='string'&&v.length<=50000));
   }
   if(d.dsaProfile)validateProfile(d.dsaProfile);
+  if(d.outline!==undefined)validateOutline(d.outline);
   checkSections(d,allTopics(courseFor(d,DSA_ID)));
   const courses=d.customCourses??{};
   check(object(courses)&&(!d.activeCourse||d.activeCourse===DSA_ID||Object.hasOwn(courses,d.activeCourse)));
@@ -58,7 +61,8 @@ export function validateWorkspace(input){
    }
    const scope=allTopics(record.course);
    check(scope.length&&scope.every(t=>/^custom-topic-\d+$/.test(t.id)&&typeof t.title==='string'&&Number.isInteger(t.minutes)));
-   checkSections(record.sections,scope);
+   if(record.sections.outline!==undefined)validateOutline(record.sections.outline,record.course.modules);
+   checkSections(record.sections,allTopics(courseFor(d,id)));
   }
  }catch{deny('Invalid planning data. Your saved workspace was not replaced.',422);}
 }
@@ -71,6 +75,18 @@ export function workspaceStore(read,write){
   },
   async saveWorkspace(owner,input){
    validateWorkspace(input);
+   const prev=await read(owner);
+   if(prev&&prev.revision===input.revision){
+    const old=prev.document;
+    for(const id of [DSA_ID,...Object.keys(old.customCourses??{})]){
+     const prior=sectionsFor(old,id),after=sectionsFor(input.document,id);
+     if(!prior.outline&&!after.outline)continue;
+     try{
+      protectOutline(prior.outline??{modules:baseCourse(old,id).modules,frozen:false},
+       after.outline??{modules:baseCourse(input.document,id).modules,frozen:false},prior);
+     }catch(e){deny(e.message,422);}
+    }
+   }
    const result=await write(owner,input.revision,JSON.stringify(input.document));
    if(!result)deny('Another tab or device saved a newer version. Copy your edits, then reload before saving again.',409);
    return {revision:result.revision};

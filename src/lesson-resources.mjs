@@ -18,7 +18,7 @@ export async function generateDraft(plan,scope,profile,duration){
  const {pedagogy,autonomy}=profile;
  const format=plan.resourceFormat;
  const titles=ids.map(id=>scope.find(t=>t.id===id)?.title).join(', ');
- if(!confirm('Send one potentially billable request to OpenAI?\n\n'+titles+'\n'+duration+' minutes · '+formats[format]+' · '+pedagogy+' · '+autonomy+'\n\nOnly these settings and topic IDs are sent. This replaces the current package and proposed timing if successful. A failed attempt can consume one request.'))return null;
+ if(!confirm('Send one potentially billable request to OpenAI?\n\n'+titles+'\n'+duration+' minutes · '+formats[format]+' · '+pedagogy+' · '+autonomy+'\n\nOnly these settings, topic titles and IDs are sent. This replaces the current package and proposed timing if successful. A failed attempt can consume one request.'))return null;
  const layout=document.querySelector('.layout');
  const status=document.getElementById('notice');
  layout.inert=true;

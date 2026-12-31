@@ -10,7 +10,7 @@ export async function linkRequest(input,path='/api/assistant'){
 }
 export function description(s){
  if(s.mode==='planning')return 'Section '+s.section+' · '+s.date+' · '+formats[s.format];
- return 'Section '+s.section+' · '+s.date+' · '+s.ids.map(id=>topics.find(t=>t.id===id).title).join(' + ')+
+ return 'Section '+s.section+' · '+s.date+' · '+(s.titles??s.ids.map(id=>topics.find(t=>t.id===id)?.title??id)).join(' + ')+
   ' · '+s.duration+' min · '+s.language+' · '+formats[s.format]+' · '+s.pedagogy+' · '+s.autonomy;
 }
 export function assistantPanel(disabled){
@@ -25,7 +25,9 @@ export function assistantPanel(disabled){
     '<button type="button" class="secondary" data-action="assistant-'+key+'"'+(key==='stop'?'':disabled)+'>'+title+'</button>').join('')+
   '</div><p id="assistant-status" role="status" class="small"></p></details>';
 }
-export async function exchange(action,settings,saveFirst){
+export async function exchange(action,settings,saveFirst,scope=topics){
+ const titles=settings.ids.map(id=>scope.find(t=>t.id===id)?.title);
+ if(settings.ids.some((id,i)=>topics.find(t=>t.id===id)?.title!==titles[i]))settings={...settings,titles};
  const panel=document.getElementById('assistant-panel');
  const status=document.getElementById('assistant-status');
  const tell=text=>{status.textContent=text;};
@@ -45,12 +47,12 @@ export async function exchange(action,settings,saveFirst){
   if(data.settings.mode==='planning'){tell('Go to Today → Plan with Claude or ChatGPT → Check and open draft.');return;}
   const until=new Date(data.expires).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   const summary=description(data.settings)+' · Expires at '+until+'. ';
-  if(Object.keys(data.settings).some(k=>JSON.stringify(data.settings[k])!==JSON.stringify(settings[k]))){
+  if(JSON.stringify(data.settings.titles)!==JSON.stringify(settings.titles)||Object.keys(data.settings).some(k=>JSON.stringify(data.settings[k])!==JSON.stringify(settings[k]))){
    tell(summary+'Open this lesson with matching settings to retrieve the proposal.');return;
   }
   if(!data.proposal){tell(summary+(data.connected?'Connected. No proposal yet.':'Brief ready. Connect your assistant.'));return;}
   tell(summary+'Proposal ready for review.');
-  const pkg=importPackage(JSON.stringify(data.proposal),settings.ids,topics);
+  const pkg=importPackage(JSON.stringify(data.proposal),settings.ids,scope);
   if(confirm(saveFirst?'Save this proposal as your private draft? It replaces the lesson package and timing. Review it before approving.':'Load these edits for review? This replaces unsaved fields and timing in the editor. The approved lesson stays unchanged.'))return pkg;
  }catch(error){tell(error.message);}
  finally{buttons.forEach(b=>b.disabled=false);}

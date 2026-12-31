@@ -77,6 +77,11 @@ async function scenario(browser,name,viewport,teacher=null){
       assert.equal(await page.locator('[name=kind]:checked').count(),0);
       await check('first-login');
       await page.check('[value=template]');
+      await page.click('#template-preview > summary');
+      await page.click('[data-module="0"] > summary');
+      await page.fill('[data-module="0"] [data-topic="0"] [data-field=minutes]','40');
+      await page.check('[data-field=freeze]');
+      await check('syllabus-preview');
       await advance();
       await page.fill('[name=term]','First semester');
       await page.fill('[name=size]','90');
@@ -91,6 +96,7 @@ async function scenario(browser,name,viewport,teacher=null){
       await advance();
       await page.fill('[name=notes]','Build a campus queue.');
       await advance();
+      page.once('dialog',dialog=>dialog.accept());
       await page.getByRole('button',{name:'Finish setup'}).click();
       await page.getByText(/Setup saved/).waitFor();
       await page.reload();
@@ -98,6 +104,21 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.getByRole('button',{name:'Course setup',exact:true}).click();
       assert.equal(await page.inputValue('#profile-notes'),'Build a campus queue.');
       assert.equal(await page.inputValue('#group-size'),'90');
+      await page.getByRole('button',{name:'Review and edit syllabus'}).click();
+      await page.click('#outline-panel > summary');
+      await page.click('[data-module="0"] > summary');
+      const core=page.locator('[data-module="0"] [data-topic="0"] [data-field=minutes]');
+      assert.equal(await core.inputValue(),'40');
+      assert.equal(await core.isEditable(),false);
+      await page.click('[data-module="0"] [data-edit=add-topic]');
+      await page.fill('[data-module="0"] [data-topic="4"] [data-field=title]','Campus route challenge');
+      await check('frozen-syllabus');
+      await page.click('[data-edit=save]');
+      await page.getByText(/Syllabus saved for all/).waitFor();
+      await page.reload();
+      await page.getByText('0 of 28 topics',{exact:true}).waitFor();
+      await page.locator('nav [data-view=syllabus]').click();
+      await page.getByText('Campus route challenge',{exact:false}).filter({visible:true}).waitFor();
       await page.getByRole('link',{name:'Roster'}).click();
       await page.locator('#name').fill('student_'+name);
       await page.getByRole('button',{name:'Create student login'}).click();
@@ -318,6 +339,16 @@ async function scenario(browser,name,viewport,teacher=null){
     await page.waitForURL('**/live?role=faculty');
     const roomCode=await page.locator('.live-code').innerText();
     await check('live-faculty-waiting');
+    if(teacher){
+      const [editor]=await Promise.all([context.waitForEvent('page'),page.getByRole('link',{name:'Add an optional DSA topic'}).click()]);
+      await editor.click('[data-module="0"] > summary');
+      await editor.click('[data-module="0"] [data-edit=add-topic]');
+      await editor.fill('[data-module="0"] [data-topic="5"] [data-field=title]','Debug a route planner');
+      await editor.click('[data-edit=save]');
+      await editor.getByText(/Syllabus saved for all/).waitFor();
+      await editor.close();
+      assert.equal(await page.locator('.live-code').innerText(),roomCode);
+    }
     const learnerContext=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:name.endsWith('mobile'),hasTouch:name.endsWith('mobile')});
     try{
       const learner=await learnerContext.newPage();learner.on('pageerror',e=>errors.push(e.message));
