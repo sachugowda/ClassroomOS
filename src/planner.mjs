@@ -22,9 +22,10 @@ export function remainingDates(section, today) {
   return section.dates.filter(d=>d>=today && !section.cancelled.includes(d) && section.plans[d]?.state!=='completed');
 }
 export function backlog(section,scope=topics) {
-  return scope.filter(t=>section.coverage[t.id]!=='complete');
+  return scope.filter(t=>!t.optional&&section.coverage[t.id]!=='complete');
 }
 export function coverageStats(section,scope=topics) {
+  scope=scope.filter(t=>!t.optional);
   const completed=scope.filter(t=>section.coverage[t.id]==='complete').length;
   return {completed,total:scope.length,pending:scope.length-completed};
 }

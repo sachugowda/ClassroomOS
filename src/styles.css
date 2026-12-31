@@ -116,3 +116,26 @@ body.onboarding {background:#fafafb}
 #welcome #feedback:not(:empty) {margin-top:18px;background:#f4f3ff;color:#3e3787;padding:10px;border-radius:8px}
 @media(max-width:540px){#welcome .pair{display:block}#welcome .foot button{font-size:13px;padding:9px}#welcome .foot{gap:4px}}
 .onboarding .account-links a {display:none}
+
+/* Course syllabus */
+.outline-editor {margin:12px 0;min-width:0;overflow-wrap:anywhere}
+.outline-editor details {border-top:1px solid #e6e6ec;padding:14px 0}
+.outline-editor summary,#template-preview>summary,#outline-panel>summary {cursor:pointer;font-weight:600;color:#443bb2}
+.outline-editor summary small {font-weight:400;color:#626479;margin-left:6px}
+.outline-editor .outline-row {display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:10px 0}
+.outline-editor .outline-row label:first-child {flex:1 1 225px;min-width:0}
+.outline-editor input:not([type=checkbox]) {display:block;width:100%;margin:4px 0 0}
+.outline-editor .outline-row label:has(input[type=number]) {flex:0 1 85px}
+.outline-editor input[readonly] {background:#f7f7fa;color:#575865}
+.outline-editor .outline-actions {display:flex;gap:4px}
+.outline-editor .secondary {font-size:13px;padding:7px 10px}
+.outline-editor .check,#welcome .outline-editor .check {display:flex;align-items:center;gap:6px}
+.outline-editor .outline-status {color:#942938}
+#template-preview {margin:14px 0 10px;padding:10px;background:#fafaff;border-radius:8px}
+#template-preview[hidden] {display:none}
+#welcome .outline-editor label {margin:0}
+#welcome .outline-editor .check input {width:16px}
+.outline-editor .outline-total {font-weight:600;font-size:14px}
+@media(max-width:620px){.outline-editor .outline-row label:first-child{flex-basis:100%}.outline-editor .outline-row{border-top:1px solid #ededf4}}
+.outline-editor textarea[data-field=title],#welcome .outline-editor textarea[data-field=title] {min-height:0;display:block;width:100%;margin-top:4px;padding:8px;line-height:1.45;resize:vertical}
+.outline-editor textarea[readonly] {background:#f7f7fa;color:#575865}

@@ -108,7 +108,7 @@ function draftTopic(topic,profile){
  custom:'Review and adapt to the faculty preferences.'
  }[profile.pedagogy]??'Work through an example and explain.';
  const guidance={guided:'Offer a progressive hint only after students attempt the task.',structured:'Break practice into steps and check understanding at each step.',independent:'Let students attempt independently before feedback.'}[profile.autonomy]??'Offer a progressive hint only after students attempt the task.';
- if(profile.domain==='programming'&&profile.pedagogy==='hands-on'&&curated[topic.id])return {topicId:topic.id,...curated[topic.id],teachingNotes:curated[topic.id].teachingNotes+' '+guidance};
+ if(profile.domain==='programming'&&profile.pedagogy==='hands-on'&&!topic.renamed&&curated[topic.id])return {topicId:topic.id,...curated[topic.id],teachingNotes:curated[topic.id].teachingNotes+' '+guidance};
  return {topicId:topic.id,objective:'Explain '+title+' and apply it to a new example.',slides:'Outline: why '+title+' matters; key concepts; worked example; common misconceptions. Add faculty-verified details before approval.',example:'Add a course-relevant example of '+title+' and a contrasting case.',activity:approach+' Use an example of '+title+'; state the reasoning and check the outcome.',assignment:profile.domain==='programming'?'Write pseudocode or code for a verified example of '+title+'; test an edge case.':'Apply '+title+' to a new scenario and justify your conclusion.',exitTicket:'Explain one key idea of '+title+' and apply it independently to an unfamiliar example.',teachingNotes:'Template: add an accurate explanation and suitable supporting resources. '+approach+' '+guidance,expectedEvidence:'Define a correct response and observable evidence for the chosen example before approval.'};
 }
 export function validatePackage(pkg,ids,scope){
@@ -133,7 +133,7 @@ export function buildPackage(ids,scope,profile,format='mixed'){
    item.assignment=profile.domain==='programming'?'Write pseudocode and trace a test by hand. No compiler required. '+item.assignment:'Use a written explanation and a diagram. '+item.assignment;
   }else if(format==='python'){
    item.assignment='Use Python and include at least two assert statements. '+item.assignment;
-   if(t.id==='stacks')item.example+='\nletters = list("CAT")\nfor _ in range(2):\n    if letters:\n        letters.pop()\nletters.append("R")';
+   if(t.id==='stacks'&&!t.renamed)item.example+='\nletters = list("CAT")\nfor _ in range(2):\n    if letters:\n        letters.pop()\nletters.append("R")';
   }
   return item;
  })},ids,scope);

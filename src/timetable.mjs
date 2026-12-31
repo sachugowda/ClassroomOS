@@ -1,3 +1,4 @@
+import {validateOutline} from './syllabus.mjs';
 import {generateDates} from './preparation.mjs';
 import {validDate,setDates,makeSection} from './planner.mjs';
 import {configure,codes} from './sections.mjs';
@@ -35,7 +36,10 @@ export function buildSetup(store,d,through=5){
  let next={...store,activeCourse:DSA_ID};
  delete next.onboarding;
  if(custom)next=addCourse(next,createCourse({...d,profile}));
- else next=setProfile(next,DSA_ID,profile);
+ else {
+  next=setProfile(next,DSA_ID,profile);
+  if(d.outline)next.outline=validateOutline(JSON.parse(d.outline));
+ }
  if(through<2)return next;
  const count=Number(d.count);
  if(!d.term?.trim())throw Error('Enter a semester name.');

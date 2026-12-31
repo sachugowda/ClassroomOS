@@ -1,3 +1,5 @@
+import {mountEditor} from './syllabus-editor.mjs';
+import {baseCourse,withOutline} from './course-profile.mjs';
 import {onboard} from './onboarding.mjs';
 import {changeDate} from './timetable.mjs';
 import {activeKeys,configure,pilotSection} from './sections.mjs';
@@ -140,7 +142,7 @@ function session(){
  }
  const disabled=draft.state==='completed'?' disabled':'';
  return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge" id="lesson-save-state">'+(s.plans[date]===undefined?'No saved lesson':JSON.stringify(s.plans[date])!==JSON.stringify(draft)?'Unsaved changes':'Saved · '+esc(draft.state))+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button>'+(remote&&(!pilotSection(section)||activeCourse!==DSA_ID)?'':'<button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>'):'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
- reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
+ reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes,optional])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+(optional?' · Optional':'')+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
  (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
   '<details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Session-wide learning summary'+(draft.lessonPackage?' <span class="small">· fallback fields</span>':'')+'</summary><p class="small">'+(draft.lessonPackage?'Topic package takes precedence in Student preview; these summary fields are retained as a fallback. ':'')+'Generate a starting point from your selected topics. This replaces the activity fields, not your topic choices, timing or policy.</p><div class="actions"><button type="button" class="secondary" data-action="prepare"'+disabled+'>Prepare from selected topics</button></div><label for="objectives">Learning objectives</label><textarea id="objectives"'+disabled+'>'+esc(draft.objectives??'')+'</textarea><label for="activity">Student activity</label><textarea id="activity"'+disabled+'>'+esc(draft.activity)+'</textarea><label for="problem">Applied problem / use case</label><textarea id="problem"'+disabled+'>'+esc(draft.problem??'')+'</textarea><label for="coding">'+(profile().domain==='programming'?'Coding assignment':'Applied assignment')+'</label><textarea id="coding"'+disabled+'>'+esc(draft.coding??'')+'</textarea><label for="assessment">Independent assessment</label><textarea id="assessment"'+disabled+'>'+esc(draft.assessment)+'</textarea></details>'+
@@ -151,7 +153,7 @@ function session(){
 }
 function syllabus(){
  const s=data();
- return '<section class="card"><h2>Official course scope</h2><p class="muted-text">'+(activeCourse===DSA_ID?'Topic labels are mapped from the published syllabus.':'Faculty-reviewed, manually entered topic map.')+(course().source?' <a href="'+esc(course().source)+'">View syllabus reference</a>.':'')+'</p><p class="small">Pending and partial topics remain available for future planning.</p></section>'+course().modules.map(m=>'<section class="card"><h2>'+esc(m.name)+'</h2>'+m.topics.map(([id,name,minutes])=>{const st=s.coverage[id]??'pending';return '<div class="row"><div>'+esc(name)+'<div class="small">Estimated '+minutes+' min</div></div><span class="status '+st+'">'+st+'</span></div>'}).join('')+'</section>').join('');
+ return '<section class="card"><h2>Course syllabus</h2><p class="muted-text">'+(activeCourse===DSA_ID?'Based on the CSE-2004 template.':'Faculty-reviewed, manually entered topic map.')+(course().source?' <a href="'+esc(course().source)+'">View syllabus reference</a>.':'')+'</p><p class="small">Optional topics are available for lessons and excluded from required coverage.</p><details id="outline-panel"><summary>Edit syllabus · '+(sectionsFor(store,activeCourse).outline?.frozen?'Required topics frozen':'Add or reorder topics')+'</summary><div class="outline-editor"></div></details></section>'+course().modules.map(m=>'<section class="card"><h2>'+esc(m.name)+'</h2>'+m.topics.map(([id,name,minutes,optional])=>{const st=s.coverage[id]??'pending';return '<div class="row"><div>'+esc(name)+(optional?' · Optional':'')+'<div class="small">Estimated '+minutes+' min</div></div><span class="status '+st+'">'+st+'</span></div>'}).join('')+'</section>').join('');
 }
 function student(){
  const s=data(),list=Object.values(s.plans).filter(p=>contractFor(p.date)).sort((a,b)=>a.date.localeCompare(b.date));
@@ -183,7 +185,7 @@ function needsSetup(){
 }
 function setup(){
  const courses=[[DSA_ID,'CSE-2004 — Data Structures and Algorithms'],...Object.entries(store.customCourses??{}).map(([id,r])=>[id,r.course.code+' — '+r.course.title])];
- return '<section class="card"><h2>Course workspace</h2><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>'+
+ return '<section class="card"><h2>Course workspace</h2><button class="secondary" data-action="syllabus">Review and edit syllabus</button><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>'+
  sectionSetup(sectionsFor(store,activeCourse),section)+
  '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>'+
  '<section class="card"><h2>Create another course</h2><p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
@@ -200,6 +202,14 @@ function render(){
  if($('course-name'))$('course-name').textContent=course().title;
  if($('course-code-display'))$('course-code-display').textContent=[course().code,groups.semester].filter(Boolean).join(' · ');
  $('screen').innerHTML=({overview,setup,schedule:calendar,session,syllabus,student,projector})[view]();
+ if(view==='syllabus'&&$('outline-panel')){
+  const panel=$('outline-panel'),id=activeCourse;
+  const original=groups.outline??{modules:course().modules,frozen:false};
+  mountEditor(panel.querySelector('.outline-editor'),original,groups,async outline=>{
+   await persist(withOutline(store,id,outline));
+   draft=null;render();msg('Syllabus saved for all sections. Lesson plans and coverage retained.');
+  },baseCourse(store,id).modules);
+ }
  // CSP permits only external scripts; set progress bar widths through safe DOM style properties.
  document.querySelectorAll('.progress span').forEach(el=>{const w=el.dataset.width;if(w)el.style.width=w});
 }
@@ -354,7 +364,7 @@ $('screen').addEventListener('click',async e=>{
     await save(saveDraft(data(),plan,topics()));
     draft=structuredClone(data().plans[date]);
     $('lesson-save-state').textContent='Saved · draft';
-   }:null);
+   }:null,topics());
    if(!pkg||!b.isConnected)return;
    const plan=read();
    if(JSON.stringify(initial)!==JSON.stringify(settings(plan)))throw Error('The lesson changed. Check again with the original settings.');
@@ -457,4 +467,6 @@ document.addEventListener?.('keydown',e=>{if(view!=='projector'||e.altKey||e.ctr
 if(needsSetup())onboard(store,persist,next=>{
  activeCourse=next.activeCourse;restoreSection();move('overview');
  msg('Setup saved. '+(next.assistantChoice?'Open Plan with Claude or ChatGPT to connect '+next.assistantChoice+' for a scheduled date.':'You can adjust each section in Academic calendar.'));
-});else render();
+});else if(remote&&location.hash==='#edit-syllabus'){
+ activeCourse=DSA_ID;restoreSection();move('syllabus');$('outline-panel').open=true;
+}else render();

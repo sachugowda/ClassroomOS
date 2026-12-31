@@ -26,7 +26,7 @@ After approval, download the public slides as a standalone HTML file for offline
 
 Keep disabled for free rehearsals. Before enabling on PostgreSQL, apply [the quota migration](supabase/migrations/20261226000300_faculty_ai_quota.sql). SQLite creates its table on startup. Configure both `CLASSROOM_OPENAI_KEY` and `CLASSROOM_AI_MAX_CALLS` (integer 1–100) only on the server and restart. Never put keys in lesson content, the browser or Git.
 
-Faculty must confirm each request. The server sends predefined topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
+Faculty must confirm each request. The server sends selected syllabus topic IDs and titles, duration, pedagogy, autonomy and format instructions. It excludes free-text notes, course files and student records. Each confirmed valid attempt reserves one persistent slot per faculty account, including failures and timeouts. There is no automatic reset, retry or fallback. The limit counts requests, with up to 3,400 output tokens each. Set spending controls separately before using a paid provider. Review model drafts for correctness and privacy before approval.
 
 ## Guided setup and timetable
 
@@ -35,6 +35,14 @@ On first sign-in, choose the DSA template or create a course. A custom syllabus 
 Set a semester and sections. Enter the academic date range and holidays once (YYYY-MM-DD, one per line or single-column CSV). Pick weekdays and an optional usual start time for each section. Check the preview counts before continuing. To defer scheduling, leave the date range, holidays and weekdays blank. Set your teaching preferences and finish. Choosing an assistant records a preference. Authorize it separately for a lesson.
 
 On **Academic calendar**, choose the section first. Add a new date or select a class to move with its materials. One class per date per section is supported. Cancel class keeps the lesson available to restore. Completed lessons stay fixed. Weekly generation adds dates to the review list. Review before saving, especially when changing a recurring timetable. Holidays affect generation, and previously saved dates remain until explicitly changed.
+
+## Editing the syllabus
+
+Choose the DSA template and open **Preview and edit DSA syllabus** during setup. After setup use **Syllabus coverage → Edit syllabus** for DSA or custom courses. Reorder modules or topics, rename unused topics and set estimates in minutes. Module time totals update automatically. New topics start as optional. Clear Optional before freezing to make a topic required.
+
+Freezing is optional and permanent for the required part of that course. You can still add optional topics or whole supplementary modules. Saved plans and coverage in any section protect referenced topics from removal or renaming. Optional topics are available in Session studio but excluded from automatic lesson suggestions, required coverage and remaining workload.
+
+The faculty live control opens a separate DSA syllabus editor. Save additions there without changing the running lesson. Select them manually in a later lesson. Section planning shares the edited DSA topic list, including optional topics, with the authorized assistant. Keep personal information out of titles and refresh any old planning grant after changes.
 
 ## Faculty trial with one DSA class
 
@@ -53,7 +61,7 @@ The authenticated DSA pilot exposes a remote MCP endpoint at `/mcp`. Use a singl
 3. Ask the assistant to “Call get_lesson_brief, design a hands-on activity for each topic, then submit the complete package with propose_lesson.” If a tool is unavailable, use the manual brief and JSON import in the same studio.
 4. Return to the same section, date and settings and select **Check for draft**. Confirm to save the proposal as a private draft for an unpublished lesson. For an already approved lesson the proposal stays in the editor until you approve the changes. Inspect all public and private fields. Select **Approve session** and wait for **Saved · approved** to verify publication. Authorizing a connection alone never saves a proposal or publishes a lesson. **Stop sharing** removes the pending copy without changing editor content.
 
-In single-lesson mode the assistant receives predefined CSE-2004 topics and titles, course, duration, language, classroom format, pedagogy and guidance. It receives no section, date, calendar, notes, free-text preferences, student data or existing lessons. Responses are untrusted. Only one matching proposal is accepted per connection. Replacing a brief, signing out, stopping sharing, restarting the server or reaching 30 minutes ends access. No refresh token is issued. Reauthorize for the next brief. Revocation cannot erase content already sent to another service.
+In single-lesson mode the assistant receives the selected CSE-2004 topic IDs and titles, including faculty additions, course, duration, language, classroom format, pedagogy and guidance. It receives no section, date, calendar, notes, free-text preferences, student data or existing lessons. Responses are untrusted. Only one matching proposal is accepted per connection. Replacing a brief, signing out, stopping sharing, restarting the server or reaching 30 minutes ends access. No refresh token is issued. Reauthorize for the next brief. Revocation cannot erase content already sent to another service.
 
 This pilot accepts public clients with authorization code and S256 PKCE. Registration maps a single allowlisted callback to a fixed public client ID. Supported pairs are `classroomos-claude` with `https://claude.ai/api/mcp/auth_callback` and `classroomos-chatgpt` with `https://chatgpt.com/connector_platform_oauth_redirect`. Alternate callbacks and secret-based clients are unsupported. The endpoint implements JSON responses over HTTP POST only. Local SDK and browser simulations do not establish compatibility with every hosted plan. Test with synthetic lessons before institutional use.
 

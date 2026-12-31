@@ -1,3 +1,5 @@
+import {mountEditor} from './syllabus-editor.mjs';
+import {course} from './curriculum.mjs';
 import {escapeText as esc} from './workspace.mjs';
 import {codes} from './sections.mjs';
 import {pedagogies,autonomyOptions} from './course-profile.mjs';
@@ -21,6 +23,7 @@ export function onboard(store,save,done){
  const pages=[
  ()=>`<p>Start with the included syllabus or bring your own.</p>
  ${radio('kind','template','Use the DSA template','CSE-2004 · Data Structures and Algorithms')}
+ <details id="template-preview" hidden><summary>Preview and edit DSA syllabus</summary><div class="outline-editor"></div></details>
  ${radio('kind','custom','Create my own course','Enter topics or import a formatted text file.')}
  <div id="own" ${d.kind==='custom'?'':'hidden'}>
  ${input('title','Course title')}${input('code','Course code')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
@@ -61,12 +64,23 @@ export function onboard(store,save,done){
   <div class="foot">${step>1?'<button type="button" class="secondary" value="back">Back</button>':''}<button type="button" class="link" value="later">Save for later</button><button class="primary" type="submit">${step===5?'Finish setup':'Continue'}</button></div></form>`;
   const form=screen.querySelector('form'),feedback=form.querySelector('#feedback');
   form.querySelector('h1').focus();
+  let outline;
+  if(step===1){
+   const preview=form.querySelector('#template-preview');
+   preview.ontoggle=()=>{
+    if(preview.open&&!outline)outline=mountEditor(preview.querySelector('.outline-editor'),d.outline?JSON.parse(d.outline):{modules:course.modules,frozen:false});
+   };
+  }
   const read=()=>{
    for(const el of form.elements){
     if(!el.name||el.type==='radio'&&!el.checked)continue;
     d[el.name]=el.type==='checkbox'?el.checked:el.value;
    }
-   if(step===1)form.querySelector('#own').hidden=d.kind!=='custom';
+   if(step===1){
+    form.querySelector('#own').hidden=d.kind!=='custom';
+    form.querySelector('#template-preview').hidden=d.kind!=='template';
+    if(outline)d.outline=JSON.stringify(outline());
+   }
    if(step===3)for(const k of keys()){
     const out=form.querySelector('#preview-'+k);
     try{const days=scheduleFor(d,k);out.textContent=days.length?classCount(days.length)+' · '+days[0]+' to '+days.at(-1):'Schedule later';}
@@ -93,7 +107,7 @@ export function onboard(store,save,done){
    try{
     if(action==='next'){
      const next=buildSetup(store,d,step);
-     if(step===5){await save(next);document.body.classList.remove('onboarding');done(next);return;}
+     if(step===5){if(next.outline?.frozen&&!confirm('Freeze required topics for every section? You can still add optional topics.'))return;await save(next);document.body.classList.remove('onboarding');done(next);return;}
     }
     const target=step+(action==='back'?-1:action==='next'?1:0);
     await save({...store,onboarding:{...d,step:target}});

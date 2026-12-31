@@ -56,7 +56,7 @@ export function prepareLesson(topicIds,language,scope=topics,profile={pedagogy:"
   const guidance={guided:'Offer progressive hints when needed.',structured:'Break the task into guided steps.',independent:'Let learners attempt independently before feedback.'}[profile.autonomy]??'Offer progressive hints when needed.';
   const items=selected.map(t=>({
     title:t.title,
-    prompts:(profile.domain==="programming"&&profile.pedagogy==="hands-on"?examples[t.id]:null)??[
+    prompts:(profile.domain==="programming"&&profile.pedagogy==="hands-on"&&!t.renamed?examples[t.id]:null)??[
       t.title+': '+approach,
       'Create a second example of '+t.title+' with an edge case and justify the expected result.',
       profile.domain==='programming'?'Write pseudocode or a small implementation for '+t.title+'; test normal and boundary cases.':'Apply '+t.title+' to a new case and produce a short explanation or evidence-based solution.'
