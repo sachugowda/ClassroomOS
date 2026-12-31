@@ -124,9 +124,9 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.locator('#welcome').waitFor();
       await page.check('[value=template]');
       await page.click('#template-preview > summary');
-      await page.click('[data-module="0"] > summary');
-      await page.fill('[data-module="0"] [data-topic="0"] [data-field=minutes]','40');
-      await page.check('[data-field=freeze]');
+      await page.click('#template-preview [data-module="0"] > summary');
+      await page.fill('#template-preview [data-module="0"] [data-topic="0"] [data-field=minutes]','40');
+      await page.check('#template-preview [data-field=freeze]');
       await check('syllabus-preview');
       await advance();
       await page.fill('[name=term]','First semester');
