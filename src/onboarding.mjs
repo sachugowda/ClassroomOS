@@ -1,3 +1,4 @@
+import {importPanel,mountImport} from './course-import.mjs';
 import {mountEditor} from './syllabus-editor.mjs';
 import {course} from './curriculum.mjs';
 import {escapeText as esc} from './workspace.mjs';
@@ -24,13 +25,10 @@ export function onboard(store,save,done){
  ()=>`<p>Start with the included syllabus or bring your own.</p>
  ${radio('kind','template','Use the DSA template','CSE-2004 · Data Structures and Algorithms')}
  <details id="template-preview" hidden><summary>Preview and edit DSA syllabus</summary><div class="outline-editor"></div></details>
- ${radio('kind','custom','Create my own course','Enter topics or import a formatted text file.')}
+ ${radio('kind','custom','Create my own course','Use a PDF, Word document or public syllabus link.')}
  <div id="own" ${d.kind==='custom'?'':'hidden'}>
- ${input('title','Course title')}${input('code','Course code')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
- ${input('source','Syllabus URL · optional reference only','url','https://…')}
- ${file('outline','Import syllabus text · optional','.txt')}
- ${area('syllabus','One topic per line · Module | Topic | minutes','Unit 1 | Introduction | 45')}
- ${check('verified','I have reviewed the syllabus and timings.')}</div>`,
+ ${input('title','Course title')}${input('code','Course code','text','Example: DSA-2027')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
+ ${importPanel(d)}</div>`,
  ()=>`<p>Each section gets its own dates and lesson history.</p>
  ${input('term','Semester','text','Even 2026–27','maxlength="60"')}
  <div class="pair">${input('count','Number of sections','number','','min="1" max="26"')}${input('size','Students per section · optional','number','90','min="1" max="9999"')}</div>
@@ -66,6 +64,7 @@ export function onboard(store,save,done){
   form.querySelector('h1').focus();
   let outline;
   if(step===1){
+   mountImport(form);
    const preview=form.querySelector('#template-preview');
    preview.ontoggle=()=>{
     if(preview.open&&!outline)outline=mountEditor(preview.querySelector('.outline-editor'),d.outline?JSON.parse(d.outline):{modules:course.modules,frozen:false});
@@ -92,13 +91,12 @@ export function onboard(store,save,done){
   form.onchange=async e=>{
    read();
    const f=e.target.files?.[0];
-   if(!f)return;
+   if(!f||e.target.id!=='breaks')return;
    try{
     if(f.size>50000)throw Error('Use a text file under 50 KB.');
     const text=await f.text();
     if(!form.isConnected)return;
-    if(e.target.id==='breaks')form.elements.holidays.value=importDates(text).join('\n');
-    else {form.elements.syllabus.value=text;form.elements.verified.checked=false;}
+    form.elements.holidays.value=importDates(text).join('\n');
     read();feedback.textContent='Imported. Review before continuing.';
    }catch(err){feedback.textContent=err.message;}
   };
@@ -116,7 +114,7 @@ export function onboard(store,save,done){
    }catch(err){feedback.textContent=err.message;}
   }
   form.onsubmit=e=>{e.preventDefault();advance('next');};
-  for(const b of form.querySelectorAll('button[type=button]'))b.onclick=()=>advance(b.value);
+  for(const b of form.querySelectorAll('.foot button[type=button]'))b.onclick=()=>advance(b.value);
  }
  draw();
 }

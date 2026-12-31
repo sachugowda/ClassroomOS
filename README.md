@@ -30,11 +30,19 @@ Faculty must confirm each request. The server sends selected syllabus topic IDs 
 
 ## Guided setup and timetable
 
-On first sign-in, choose the DSA template or create a course. A custom syllabus uses formatted text (Module | Topic | minutes). An HTTPS URL is a reference only. Continue and Back save checkpoints to your account. Save for later stores the current step, including partially completed fields.
+On first sign-in, choose the DSA template or create a course. For a custom course, choose a syllabus file, import a public URL or enter topics manually. Continue and Back save checkpoints to your account. Save for later stores the current step, including partially completed fields.
 
 Set a semester and sections. Enter the academic date range and holidays once (YYYY-MM-DD, one per line or single-column CSV). Pick weekdays and an optional usual start time for each section. Check the preview counts before continuing. To defer scheduling, leave the date range, holidays and weekdays blank. Set your teaching preferences and finish. Choosing an assistant records a preference. Authorize it separately for a lesson.
 
 On **Academic calendar**, choose the section first. Add a new date or select a class to move with its materials. One class per date per section is supported. Cancel class keeps the lesson available to restore. Completed lessons stay fixed. Weekly generation adds dates to the review list. Review before saving, especially when changing a recurring timetable. Holidays affect generation, and previously saved dates remain until explicitly changed.
+
+## Importing a custom syllabus
+
+Choose **Create my own course** during onboarding or **Create another course** in Course setup. Use a searchable PDF (up to 60 pages), a Word .docx file, or plain text. The size limit is 8 MB. Convert legacy .doc files first and run OCR on scanned documents. Text can also use the existing Module | Topic | minutes format.
+
+Authenticated faculty can choose **Import URL** for a public HTTPS page or document. The server fetches it without browser cookies. Do not enter private or signed links. Only public IPv4 destinations on the standard HTTPS port are supported. Links behind logins or pages that need JavaScript may require downloading a file first.
+
+File contents are parsed in the browser using PDF.js (Apache-2.0) and fflate (MIT). No AI provider is called. Only the edited syllabus text, reference URL and course settings are stored with setup progress. Extraction uses headings and lists to suggest an outline. Durations default to 45 minutes when no supported timing is recognized. Check headings, topic boundaries and estimates before continuing. The built-in DSA template retains its own course code and live-class integrations.
 
 ## Editing the syllabus
 
@@ -91,7 +99,7 @@ The default database is `data/private/pilot.sqlite` (ignored by Git). To start a
 
 ## Anonymous demo (v0.7 workflow)
 
-A dependency-free, responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
+A responsive browser prototype for CSE-2004 (Data Structures and Algorithms). Try recurring teaching dates with holiday exclusions, date-list import, reusable resource references, cancellation-aware capacity, syllabus-backed lesson templates, saved drafts, faculty approval, actual coverage, and a student preview.
 
 ```sh
 npm test

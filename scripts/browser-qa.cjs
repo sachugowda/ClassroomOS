@@ -13,6 +13,15 @@ const dateAfter=offset=>{
   return d.toISOString().slice(0,10);
 };
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function samplePDF(){
+ const stream='BT /F1 12 Tf 40 740 Td (Module 1: Foundations) Tj 0 -20 Td (Arrays) Tj 0 -20 Td (Queues) Tj ET';
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream'];
+ let pdf='%PDF-1.4\n',xref='xref\n0 6\n0000000000 65535 f \n';
+ objects.forEach((obj,i)=>{xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n';});
+ return Buffer.from(pdf+xref+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF');
+}
 async function waitForServer(){
   for(let n=0;n<60;n++){
     try{if((await fetch(base)).ok)return;}catch{}
@@ -76,6 +85,43 @@ async function scenario(browser,name,viewport,teacher=null){
       assert.equal(await page.locator('aside').isVisible(),false);
       assert.equal(await page.locator('[name=kind]:checked').count(),0);
       await check('first-login');
+      await page.check('[value=custom]');
+      const picker=page.locator('#syllabus-file'),outline=page.locator('#course-syllabus');
+      await picker.setInputFiles({name:'course.pdf',mimeType:'application/pdf',buffer:samplePDF()});
+      await page.locator('#import-status').filter({hasText:'Syllabus imported'}).waitFor();
+      assert.match(await outline.inputValue(),/Foundations \| Queues \| 45/);
+      await check('pdf-import');
+      const {zipSync,strToU8}=require(path.join(root,'node_modules','fflate'));
+      const word=zipSync({'word/document.xml':strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Unit II: Trees</w:t></w:r></w:p><w:p><w:r><w:t>Tree traversal (30 minutes)</w:t></w:r></w:p></w:body></w:document>')});
+      page.once('dialog',dialog=>dialog.accept());
+      await picker.setInputFiles({name:'course.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(word)});
+      await page.locator('#import-preview summary').filter({hasText:'Trees'}).waitFor();
+      assert.match(await outline.inputValue(),/Tree traversal \| 30/);
+      await page.route('**/api/faculty/syllabus',route=>route.fulfill({headers:{'X-Syllabus-Type':'text/html'},body:'<main><h3>Module 2: Algorithms</h3><p>Sorting, Searching</p><h3>References</h3><p>Other books</p></main>'}));
+      await page.fill('#course-source','https://faculty.example/course');
+      page.once('dialog',dialog=>dialog.accept());
+      await page.click('#import-link');
+      await page.locator('#import-preview summary').filter({hasText:'Algorithms'}).waitFor();
+      assert.doesNotMatch(await outline.inputValue(),/Other books/);
+      await page.check('#syllabus-verified');
+      await page.locator('#import-preview [data-field=title]').first().fill('Insertion sort');
+      assert.equal(await page.isChecked('#syllabus-verified'),false);
+      assert.match(await outline.inputValue(),/Insertion sort/);
+      await page.unroute('**/api/faculty/syllabus');
+      page.once('dialog',dialog=>dialog.accept());
+      await picker.setInputFiles({name:'empty.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(0)});
+      await page.locator('#import-status').filter({hasText:'nonempty'}).waitFor();
+      assert.match(await outline.inputValue(),/Insertion sort/);
+      await page.fill('[name=code]','CS101');
+      await page.fill('[name=title]','Algorithms');
+      await page.check('#syllabus-verified');
+      await advance();
+      await page.getByRole('heading',{name:'Set up your sections'}).waitFor();
+      await page.getByRole('button',{name:'Back',exact:true}).click();
+      await page.locator('#import-preview summary').filter({hasText:'Algorithms'}).waitFor();
+      assert.match(await outline.inputValue(),/Insertion sort/);
+      await page.reload();
+      await page.locator('#welcome').waitFor();
       await page.check('[value=template]');
       await page.click('#template-preview > summary');
       await page.click('[data-module="0"] > summary');

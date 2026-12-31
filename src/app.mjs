@@ -1,3 +1,4 @@
+import {importPanel,mountImport} from './course-import.mjs';
 import {mountEditor} from './syllabus-editor.mjs';
 import {baseCourse,withOutline} from './course-profile.mjs';
 import {onboard} from './onboarding.mjs';
@@ -188,7 +189,7 @@ function setup(){
  return '<section class="card"><h2>Course workspace</h2><button class="secondary" data-action="syllabus">Review and edit syllabus</button><label for="course-select">Active course</label><select class="full" id="course-select">'+selectOptions(courses,activeCourse)+'</select><p class="small">Courses and sections have separate calendars, lesson plans and coverage. Existing DSA data is preserved.</p></section>'+
  sectionSetup(sectionsFor(store,activeCourse),section)+
  '<section class="card"><h2>Teaching profile</h2><p class="muted-text">Set how you want to teach '+esc(course().title)+'. New lesson templates use your selected approach and guidance level; saved plans are not rewritten.</p><form id="profile-form">'+profileFields(profile(),'profile')+'<div class="actions"><button class="primary">Save teaching profile</button></div></form></section>'+
- '<section class="card"><h2>Create another course</h2><p class="small">Use public or authorized syllabus text only. This prototype does not extract PDFs or send documents to AI.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div><label for="course-source">Syllabus reference URL (optional)</label><input type="url" id="course-source" placeholder="https://..."><label for="syllabus-file">Import a formatted text file (optional)</label><input type="file" id="syllabus-file" accept=".txt,text/plain"><label for="course-syllabus">Syllabus (one topic per line: Module | Topic | minutes)</label><textarea id="course-syllabus" required maxlength="50000" placeholder="Unit 1 | Introduction | 45"></textarea><p class="small">Review all topics and estimated minutes. The exact order is retained within each module.</p><label class="check"><input type="checkbox" id="syllabus-verified" required>I have checked the syllabus scope and estimates.</label>'+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
+ '<section class="card"><h2>Create another course</h2><p class="small">Use a syllabus you have permission to share. Check the extracted topics before creating the course.</p><form id="new-course-form"><div class="grid two"><div><label for="course-code">Course code</label><input type="text" id="course-code" maxlength="30" required placeholder="CSE-2004-B"></div><div><label for="course-title">Course title</label><input type="text" id="course-title" maxlength="150" required></div></div>'+importPanel({},Boolean(remote))+profileFields(defaultGeneralProfile,'new',true)+'<div class="actions"><button class="primary">Create course</button></div></form></section>';
 }
 function readProfile(prefix,domain){return {pedagogy:$(prefix+'-pedagogy').value,autonomy:$(prefix+'-autonomy').value,notes:$(prefix+'-notes').value,domain};}
 const titles={setup:'Course setup',overview:'Today',schedule:'Academic calendar',session:'Session studio',syllabus:'Syllabus coverage',student:'Student preview',projector:'Classroom presentation'};
@@ -202,6 +203,7 @@ function render(){
  if($('course-name'))$('course-name').textContent=course().title;
  if($('course-code-display'))$('course-code-display').textContent=[course().code,groups.semester].filter(Boolean).join(' · ');
  $('screen').innerHTML=({overview,setup,schedule:calendar,session,syllabus,student,projector})[view]();
+ if(view==='setup'&&$('new-course-form'))mountImport($('new-course-form'));
  if(view==='syllabus'&&$('outline-panel')){
   const panel=$('outline-panel'),id=activeCourse;
   const original=groups.outline??{modules:course().modules,frozen:false};
@@ -235,13 +237,6 @@ $('screen').addEventListener('change',async e=>{
  if(['session-date','student-date'].includes(e.target.id)){date=e.target.value;draft=null;answer=null;resetPractice();render()}
  if(e.target.id==='course-select'){try{await switchCourse(e.target.value);msg('Course switched.')}catch(err){msg(err.message,true);render();}return;}
  if(e.target.id==='new-domain'){if(e.target.value==='programming')$('new-pedagogy').value='hands-on';else $('new-pedagogy').value='hybrid';return;}
- if(e.target.id==='syllabus-file'){
-   const file=e.target.files[0],field=$('course-syllabus');if(!file)return;
-   try{if(file.size>50000)throw new Error('Syllabus file exceeds 50 KB.');
-     const text=await file.text();if($('course-syllabus')!==field)return;field.value=text;$('syllabus-verified').checked=false;msg('Text imported. Check the format and confirm the syllabus before saving.');
-   }catch(err){msg(err.message,true);}return;
- }
- if(e.target.id==='course-syllabus'){$('syllabus-verified').checked=false;}
  if(e.target.id==='date-file'){
    const file=e.target.files[0],originSection=section,field=$('dates');
    if(!file)return;

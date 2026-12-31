@@ -53,6 +53,12 @@ test('pilot HTTP enforces enrolment, room ownership and durable self-reports',as
  const enrol=(name,section)=>call('/api/roster',{cookie:faculty,body:{name,section,role:'faculty'},status:201});
  const a=await enrol('student_a','A'),b=await enrol('student_b','B'),c=await enrol('student_c','A');
  const student=await login(a),wrong=await login(b),peer=await login(c);
+ const importPath='/api/faculty/syllabus',sourceBody={url:'https://example.org/course'};
+ await call(importPath,{body:sourceBody,status:401});
+ await call(importPath,{body:sourceBody,cookie:student,status:403});
+ await call(importPath,{body:sourceBody,cookie:faculty,source:'https://other.invalid',status:403});
+ await call(importPath,{cookie:faculty,status:405});
+ await call(importPath,{body:{url:'file:///invalid'},cookie:faculty,status:400});
  const landing=await call('/login');
  assert.match(landing,/id="login-form" method="post"/);
  assert.match(await call('/src/login.css'),/password/);
