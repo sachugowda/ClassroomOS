@@ -10,7 +10,8 @@ export function accountWorkspace(){
  async function request(proposed,check=false){
   if(busy)throw Error('Wait for the current save to finish.');
   busy=true;
-  layout.inert=true;
+  // The wizard queues draft saves and keeps navigation interactive.
+  layout.inert=!proposed?.onboarding;
   status.textContent=proposed?'Saving…':'Opening your workspace…';
   try{
    const response=await fetch('/api/workspace',{cache:'no-store',signal:AbortSignal.timeout(20000),

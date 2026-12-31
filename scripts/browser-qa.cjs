@@ -115,11 +115,17 @@ async function scenario(browser,name,viewport,teacher=null){
       await page.fill('[name=code]','CS101');
       await page.fill('[name=title]','Algorithms');
       await page.check('#syllabus-verified');
+      // Back must work even while the first draft is still in flight.
+      let release;
+      const gate=new Promise(resolve=>{release=resolve;});
+      await page.route('**/api/workspace',async route=>{await gate;await route.continue();},{times:1});
       await advance();
       await page.getByRole('heading',{name:'Set up your sections'}).waitFor();
       await page.getByRole('button',{name:'Back',exact:true}).click();
       await page.locator('#import-preview summary').filter({hasText:'Algorithms'}).waitFor();
       assert.match(await outline.inputValue(),/Insertion sort/);
+      release();
+      await page.locator('#draft-status').filter({hasText:'Progress saved'}).waitFor();
       await page.reload();
       await page.locator('#welcome').waitFor();
       await page.check('[value=template]');

@@ -55,10 +55,30 @@ export function onboard(store,save,done){
  ${radio('assistant','ChatGPT','ChatGPT','Requires a compatible ChatGPT account.')}
  ${radio('assistant','skip','Skip for now','Prepare lessons manually.')}`:'<p>Manual planning is available for your course. Connected assistants currently support the DSA template.</p>'}`
  ];
+ // Serialize revision-based writes and skip superseded drafts still in the queue.
+ let pending=Promise.resolve(),latest=0;
+ function queueSave(snapshot,finish=false){
+  const id=++latest;
+  const status=screen.querySelector('#draft-status');
+  delete status.dataset.edited;
+  status.textContent=finish?'Saving setup…':'Saving progress…';
+  pending=pending.then(async()=>{
+   if(id!==latest)return;
+   try{
+    await save(snapshot);
+    if(id===latest)status.textContent=finish||status.dataset.edited?'':'Progress saved';
+    return true;
+   }catch(error){
+    if(id===latest)status.textContent='Save not confirmed. '+error.message+' Keep this tab open and retry.';
+    return false;
+   }
+  });
+  return pending;
+ }
  function draw(){
   screen.innerHTML=`<form id="welcome" novalidate><div class="steps" aria-hidden="true">${titles.map((_,i)=>'<i class="'+(i<step?'current':'')+'"></i>').join('')}</div>
   <small>STEP ${step} OF 5</small><h1 tabindex="-1">${step===5&&d.kind==='custom'?'Review your setup':titles[step-1]}</h1>
-  ${pages[step-1]()}<div role="status" id="feedback"></div>
+  ${pages[step-1]()}<div role="status" class="small" id="draft-status"></div><div role="status" id="feedback"></div>
   <div class="foot">${step>1?'<button type="button" class="secondary" value="back">Back</button>':''}<button type="button" class="link" value="later">Save for later</button><button class="primary" type="submit">${step===5?'Finish setup':'Continue'}</button></div></form>`;
   const form=screen.querySelector('form'),feedback=form.querySelector('#feedback');
   form.querySelector('h1').focus();
@@ -87,7 +107,11 @@ export function onboard(store,save,done){
    }
   };
   read();
-  form.oninput=e=>{if(e.target.name==='syllabus')form.elements.verified.checked=false;read();feedback.textContent='';};
+  form.oninput=e=>{
+   const status=form.querySelector('#draft-status');
+   status.dataset.edited='yes';
+   if(status.textContent==='Progress saved')status.textContent='';
+   if(e.target.name==='syllabus')form.elements.verified.checked=false;read();feedback.textContent='';};
   form.onchange=async e=>{
    read();
    const f=e.target.files?.[0];
@@ -101,16 +125,26 @@ export function onboard(store,save,done){
    }catch(err){feedback.textContent=err.message;}
   };
   async function advance(action){
+   if(form.inert||!form.isConnected)return;
    read();
    try{
     if(action==='next'){
      const next=buildSetup(store,d,step);
-     if(step===5){if(next.outline?.frozen&&!confirm('Freeze required topics for every section? You can still add optional topics.'))return;await save(next);document.body.classList.remove('onboarding');done(next);return;}
+     if(step===5){if(next.outline?.frozen&&!confirm('Freeze required topics for every section? You can still add optional topics.'))return;form.inert=true;
+      if(!await queueSave(next,true)){form.inert=false;return;}
+      document.body.classList.remove('onboarding');done(next);return;}
     }
     const target=step+(action==='back'?-1:action==='next'?1:0);
-    await save({...store,onboarding:{...d,step:target}});
-    if(action==='later'){feedback.textContent='Saved. You can sign out and resume here later.';return;}
+    const snapshot={...store,onboarding:{...d,step:target}};
+    if(action==='later'){
+     form.inert=true;
+     feedback.textContent='';
+     if(await queueSave(snapshot))feedback.textContent='Saved. You can sign out and resume here later.';
+     form.inert=false;
+     return;
+    }
     step=target;draw();window.scrollTo(0,0);
+    queueSave(snapshot);
    }catch(err){feedback.textContent=err.message;}
   }
   form.onsubmit=e=>{e.preventDefault();advance('next');};
