@@ -1,3 +1,4 @@
+import {durationFor,timeFor} from './clock.mjs';
 import {activeKeys} from './sections.mjs';
 const paths={
  layers:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
@@ -23,15 +24,15 @@ export function todayPage({s,next,section,topicName,coverage,capacity,ready,canL
  const launch=ready&&canLaunch?'<button class="primary" data-action="today-live">'+icon('play')+'Open classroom</button>':'';
  return '<section class="spotlight" data-next="'+esc(next)+'">'+(next?
   '<div class="flex items-center justify-between gap-3"><div class="flex items-center gap-3"><b class="accent">Next class</b><time datetime="'+next+'">'+format(next,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</time></div><span class="small">'+badge(plan)+'</span></div>'+
-  '<h2>'+esc(title(plan))+'</h2><p>Section '+section+(s.timetable?.time?' · '+esc(s.timetable.time):'')+' &nbsp; · &nbsp; '+s.duration+' min'+(phases.length?' &nbsp; · &nbsp; '+phases.length+' lesson stages':'')+'</p>'+
+  '<h2>'+esc(title(plan))+'</h2><p>Section '+section+(timeFor(s,next)?' · '+esc(timeFor(s,next)):'')+' &nbsp; · &nbsp; '+durationFor(s,next)+' min'+(phases.length?' &nbsp; · &nbsp; '+phases.length+' lesson stages':'')+'</p>'+
   '<div class="actions">'+launch+'<button class="'+(ready?'secondary':'primary')+'" data-action="studio">'+icon('edit')+(plan?'Edit lesson':'Prepare lesson')+'</button>'+
   (ready?'<button class="secondary" data-action="today-preview">'+icon('screen')+'Preview slides</button>':'')+'</div>':
   '<b class="accent">Next class</b><h2>Plan your next class</h2><p>Add teaching dates for Section '+section+' to begin preparing a lesson.</p><div class="actions"><button class="primary" data-action="calendar">'+icon('plus')+'Add teaching dates</button></div>')+
-  '</section><div class="today-grid"><section><div class="block-title"><h2>Lesson plan</h2><span class="small">'+(phases.length?s.duration+' minutes':'')+'</span></div>'+
+  '</section><div class="today-grid"><section><div class="block-title"><h2>Lesson plan</h2><span class="small">'+(phases.length?durationFor(s,next)+' minutes':'')+'</span></div>'+
   (phases.length?phases.map((p,j)=>'<div class="agenda"><span class="number">'+(j+1)+'</span><span class="flex-1">'+esc(p.name)+'</span><span class="small">'+p.minutes+' min</span></div>').join(''):
   '<p class="empty">'+(next?'Prepare a lesson to see its teaching sequence.':'Your lesson sequence will appear here.')+'</p>')+
   '</section><section><div class="block-title"><h2>Coming up</h2><button class="link" data-action="calendar">Calendar '+icon('arrow')+'</button></div>'+
-  (upcoming.length?upcoming.map(d=>'<button class="agenda coming" data-action="upcoming" data-date="'+d+'"><span class="day">'+format(d,{month:'short'})+'<b>'+d.slice(-2)+'</b></span><span class="flex-1">'+esc(title(s.plans[d]))+'<small>'+format(d,{weekday:'long'})+' · Section '+section+'</small></span><span class="small">'+badge(s.plans[d])+'</span>'+icon('right')+'</button>').join(''):'<p class="empty">No later classes scheduled.</p>')+
+  (upcoming.length?upcoming.map(d=>'<button class="agenda coming" data-action="upcoming" data-date="'+d+'"><span class="day">'+format(d,{month:'short'})+'<b>'+d.slice(-2)+'</b></span><span class="flex-1">'+esc(title(s.plans[d]))+'<small>'+format(d,{weekday:'long'})+' '+esc(timeFor(s,d))+' · Section '+section+'</small></span><span class="small">'+badge(s.plans[d])+'</span>'+icon('right')+'</button>').join(''):'<p class="empty">No later classes scheduled.</p>')+
   '<div class="coverage-link"><button class="link" data-action="syllabus">Syllabus coverage '+icon('right')+'</button><span class="small">'+coverage.completed+' of '+coverage.total+' topics</span></div><progress aria-label="Topics taught" max="'+coverage.total+'" value="'+coverage.completed+'"></progress><p class="small">Based on topics marked as taught</p></section></div>'+
   '<details class="planning"><summary>Teaching capacity · '+capacity.available+' upcoming sessions</summary><p>'+capacity.minutes+' available minutes · '+capacity.shortfall+' min estimated content gap. Review timing before adding more topics.</p></details>';
 }

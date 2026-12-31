@@ -1,3 +1,4 @@
+import {timeRange} from '../src/clock.mjs';
 import {validateOutline,protectOutline} from '../src/syllabus.mjs';
 import {baseCourse,sectionsFor} from '../src/course-profile.mjs';
 import {codes,activeKeys} from '../src/sections.mjs';
@@ -23,11 +24,19 @@ function checkSections(sections,scope){
   check(Number.isInteger(s.duration)&&s.duration>=30&&s.duration<=120);
   if(s.timetable!==undefined){
    const t=s.timetable;
+   if(t.slots!==undefined){
+    check(object(t.slots));
+    for(const [day,slot] of Object.entries(t.slots))check(/^[0-6]$/.test(day)&&t.days.includes(Number(day))&&object(slot)&&timeRange(slot.start,slot.end));
+   }
    check(object(t)&&[t.start,t.end].every(day=>day===''||validDate(day)));
    check(strings(t.excluded)&&t.excluded.every(validDate)&&Array.isArray(t.days)&&t.days.every(i=>Number.isInteger(i)&&i>=0&&i<=6));
    check(typeof t.time==='string'&&(!t.time||/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)));
   }
   const dates=new Set(s.dates);
+  if(s.exceptions!==undefined){
+   check(object(s.exceptions));
+   for(const [date,slot] of Object.entries(s.exceptions))check(dates.has(date)&&object(slot)&&timeRange(slot.start,slot.end));
+  }
   for(const [date,p] of Object.entries(s.plans)){
    check(dates.has(date)&&date===p.date&&['approved','draft','completed'].includes(p.state));
    check(strings(p.materials)&&object(p.rules)&&p.phases.length>0&&p.phases.every(x=>typeof x.name==='string'));

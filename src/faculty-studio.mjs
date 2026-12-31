@@ -1,3 +1,4 @@
+import {durationFor} from './clock.mjs';
 // One orchestration boundary; all generators return the same bounded, reviewable text schema.
 // No model calls, network access, executable HTML, or student records.
 export const PUBLIC_FIELDS = ['objective','slides','example','activity','assignment','exitTicket'];
@@ -175,14 +176,14 @@ export function reuseLesson(source,target,date,scope){
  plan.date=date;
  plan.state='draft';
  plan.materials=[...new Set([...target.materials,...plan.materials])];
- if(plan.phases.reduce((n,p)=>n+p.minutes,0)!==target.duration){
-  if(plan.lessonPackage)plan.phases=lessonAgenda(plan.topicIds,scope,target.duration);
+ if(plan.phases.reduce((n,p)=>n+p.minutes,0)!==durationFor(target,date)){
+  if(plan.lessonPackage)plan.phases=lessonAgenda(plan.topicIds,scope,durationFor(target,date));
   else{
    const total=plan.phases.reduce((n,p)=>n+p.minutes,0);
    let elapsed=0,assigned=0;
    for(const phase of plan.phases){
     elapsed+=phase.minutes;
-    const end=Math.round(elapsed*target.duration/total);
+    const end=Math.round(elapsed*durationFor(target,date)/total);
     phase.minutes=end-assigned;
     assigned=end;
    }

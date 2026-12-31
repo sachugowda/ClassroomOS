@@ -1,3 +1,4 @@
+import {timeRange,slotFor,protectLengths} from './clock.mjs';
 import {validateOutline} from './syllabus.mjs';
 import {generateDates} from './preparation.mjs';
 import {validDate,setDates,makeSection} from './planner.mjs';
@@ -6,7 +7,7 @@ import {DSA_ID,createCourse,addCourse,setProfile,sectionsFor,defaultProfile} fro
 
 export const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 export const lines=value=>(value||'').split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
-export function changeDate(s,target,from){
+export function changeDate(s,target,from,start,end){
  if(!validDate(target))throw Error('Choose a valid teaching date.');
  if(s.dates.includes(target))throw Error('That date already exists. Restore it if cancelled.');
  const plans={...s.plans};
@@ -17,7 +18,19 @@ export function changeDate(s,target,from){
    delete plans[from];
   }
  }
- return setDates({...s,plans},[...s.dates.filter(d=>d!==from),target]);
+ const next=setDates({...s,plans},[...s.dates.filter(d=>d!==from),target]);
+ const slot=timeRange(start,end)||(from&&slotFor(s,from));
+ if(slot)next.exceptions={...next.exceptions,[target]:slot};
+ return protectLengths(next);
+}
+export function weeklySlots(d,key){
+ const slots={};
+ weekdays.forEach((day,i)=>{
+  if(!d[key+i])return;
+  const slot=timeRange(d[key+i+'Start'],d[key+i+'End'],'Section '+key+' · '+day);
+  if(slot)slots[i]=slot;
+ });
+ return slots;
 }
 export function scheduleFor(d,key){
  const days=weekdays.flatMap((_,i)=>d[key+i]?[i]:[]);
@@ -54,7 +67,7 @@ export function buildSetup(store,d,through=5){
  for(const key of codes.slice(0,count)){
   const dates=scheduleFor(d,key);
   groups[key]={...makeSection(),dates,duration,language,materials:(d.materials||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),
-   timetable:{start:d.start,end:d.end,excluded:lines(d.holidays),days:weekdays.flatMap((_,i)=>d[key+i]?[i]:[]),time:d[key+'Time']||''}};
+   timetable:{start:d.start,end:d.end,excluded:lines(d.holidays),days:weekdays.flatMap((_,i)=>d[key+i]?[i]:[]),slots:weeklySlots(d,key),time:d[key+'Time']||''}};
  }
  if(!custom&&['Claude','ChatGPT'].includes(d.assistant))next.assistantChoice=d.assistant;
  return next;

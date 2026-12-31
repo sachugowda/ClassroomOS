@@ -1,3 +1,4 @@
+import {durationFor} from './clock.mjs';
 import { topics } from './curriculum.mjs';
 import {validatePackage,duplicatedGuide} from './faculty-studio.mjs';
 import {validateActivityIds} from './activities.mjs';
@@ -16,7 +17,8 @@ export function setDates(section, values) {
   const dates=normalizeDates(values);
   if (dates.some(d=>!validDate(d))) throw new Error('Use valid dates in YYYY-MM-DD format.');
   if (Object.keys(section.plans).some(d=>!dates.includes(d))) throw new Error('Keep dates that already have a saved session plan.');
-  return {...section,dates,cancelled:section.cancelled.filter(d=>dates.includes(d))};
+  const exceptions=section.exceptions?{exceptions:Object.fromEntries(Object.entries(section.exceptions).filter(([date])=>dates.includes(date)))}:{};
+  return {...section,...exceptions,dates,cancelled:section.cancelled.filter(d=>dates.includes(d))};
 }
 export function remainingDates(section, today) {
   return section.dates.filter(d=>d>=today && !section.cancelled.includes(d) && section.plans[d]?.state!=='completed');
@@ -31,7 +33,7 @@ export function coverageStats(section,scope=topics) {
 }
 export function suggest(section, date,scope=topics) {
   if (!section.dates.includes(date)||section.cancelled.includes(date)||section.plans[date]?.state==='completed') throw new Error('Select an available classroom date.');
-  const budget=section.duration;
+  const budget=durationFor(section,date);
   const intro=Math.min(10,Math.floor(budget/6));
   const exit=Math.min(10,Math.floor(budget/6));
   const work=budget-intro-exit;
@@ -62,7 +64,7 @@ function checkedPlan(section,plan,scope) {
   const topicIds=new Set(scope.map(t=>t.id));
   if(!section.dates.includes(plan.date)||section.cancelled.includes(plan.date)||section.plans[plan.date]?.state==='completed') throw new Error('This session cannot be approved.');
   if (!plan.topicIds.length || new Set(plan.topicIds).size!==plan.topicIds.length || plan.topicIds.some(id=>!topicIds.has(id))) throw new Error('Select one or more valid, distinct syllabus topics.');
-  if (!plan.phases.every(p=>Number.isInteger(p.minutes)&&p.minutes>=0) || plan.phases.reduce((s,p)=>s+p.minutes,0)!==section.duration) throw new Error('Phase minutes must add up to the section duration.');
+  if (!plan.phases.every(p=>Number.isInteger(p.minutes)&&p.minutes>=0) || plan.phases.reduce((s,p)=>s+p.minutes,0)!==durationFor(section,plan.date)) throw new Error('Phase minutes must add up to the section duration.');
   const clean=structuredClone(plan);
   if(clean.lessonPackage)clean.lessonPackage=validatePackage(clean.lessonPackage,clean.topicIds,scope);
   clean.activityIds=validateActivityIds(clean.activityIds??[],clean.topicIds);
@@ -98,8 +100,9 @@ export function toggleCancellation(section,date) {
 }
 export function capacity(section,today,scope=topics) {
   const dates=remainingDates(section,today);
-  const minutes=dates.length*section.duration;
-  const suggestedContentMinutes=dates.length*(section.duration-2*Math.min(10,Math.floor(section.duration/6)));
+  const lengths=dates.map(d=>durationFor(section,d));
+  const minutes=lengths.reduce((total,n)=>total+n,0);
+  const suggestedContentMinutes=lengths.reduce((total,n)=>total+n-2*Math.min(10,Math.floor(n/6)),0);
   const estimatedBacklog=backlog(section,scope).reduce((s,t)=>s+(section.coverage[t.id]==='partial'?Math.ceil(t.minutes/2):t.minutes),0);
   return {available:dates.length,minutes,suggestedContentMinutes,estimatedBacklog,shortfall:Math.max(0,estimatedBacklog-suggestedContentMinutes)};
 }

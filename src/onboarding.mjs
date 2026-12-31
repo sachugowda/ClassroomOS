@@ -4,7 +4,7 @@ import {course} from './curriculum.mjs';
 import {escapeText as esc} from './workspace.mjs';
 import {codes} from './sections.mjs';
 import {pedagogies,autonomyOptions} from './course-profile.mjs';
-import {buildSetup,weekdays,scheduleFor,lines} from './timetable.mjs';
+import {buildSetup,weeklySlots,weekdays,scheduleFor,lines} from './timetable.mjs';
 import {importDates} from './preparation.mjs';
 
 const classCount=(n,qualifier='')=>n+' '+qualifier+(n===1?'class':'classes');
@@ -38,18 +38,20 @@ export function onboard(store,save,done){
  <div class="pair">${input('start','First teaching day','date')}${input('end','Last teaching day','date')}</div>
  ${area('holidays','Holidays and breaks · one date per line','YYYY-MM-DD')}
  ${file('breaks','Import holiday dates · CSV or text','.csv,.txt')}
- ${input('duration','Minutes per class','number','','min="30" max="120"')}
- <p>Choose weekly teaching days for each section. You can change individual dates later.</p>
+ ${input('duration','Default minutes for classes without times','number','','min="30" max="120"')}
+ <p>Select days to set weekly times for each section. Classes repeat through the last teaching day, skipping holidays. Leave both times blank to schedule by date only.</p>
  ${keys().map((key,i)=>`<fieldset><legend>Section ${key} ${esc(lines(d.names)[i])}</legend>
  <div class="days">${[1,2,3,4,5,6,0].map(j=>check(key+j,weekdays[j])).join('')}</div>
- ${input(key+'Time','Usual start time · optional','time')}<output id="preview-${key}"></output></fieldset>`).join('')}`,
+ ${[1,2,3,4,5,6,0].map(j=>`<div class="slot-row" id="slot-${key+j}" hidden><b>${weekdays[j]}</b>
+ ${input(key+j+'Start','Start','time')}${input(key+j+'End','End','time')}</div>`).join('')}
+ <output id="preview-${key}"></output></fieldset>`).join('')}`,
  ()=>`<p>These preferences guide new lessons. You can change them later.</p>
  ${select('pedagogy','Teaching approach',pedagogies)}${select('guidance','Student guidance',autonomyOptions)}
  ${d.kind==='custom'&&d.domain==='general'?'':select('language','Teaching language',['Python','C','C++','Java','JavaScript'].map(l=>[l,l]))}
  ${area('notes','Teaching preferences · optional','Use short examples and hands-on activities.')}
  ${area('materials','Reusable resources · one per line','Resource titles or authorized links')}`,
- ()=>`<p>${esc(d.term)} · ${esc(d.count)} ${Number(d.count)===1?'section':'sections'} · ${esc(d.duration)} minutes per class</p>
- ${keys().map(k=>`<p>Section ${k} · ${classCount(scheduleFor(d,k).length,'scheduled ')}</p>`).join('')}
+ ()=>`<p>${esc(d.term)} · ${esc(d.count)} ${Number(d.count)===1?'section':'sections'}</p>
+ ${keys().map(k=>`<p>Section ${k} · ${classCount(scheduleFor(d,k).length,'scheduled ')}<br>${Object.entries(weeklySlots(d,k)).map(([j,t])=>weekdays[j]+' '+esc(t.start)+'–'+esc(t.end)).join(' · ')}</p>`).join('')}
  ${d.kind==='template'?`<p>Choose a preference now. Connect from Today after choosing a teaching date. Each connection requires your permission and lasts up to 30 minutes.</p>
  ${radio('assistant','Claude','Claude','Plan a private lesson using MCP.')}
  ${radio('assistant','ChatGPT','ChatGPT','Requires a compatible ChatGPT account.')}
@@ -101,8 +103,9 @@ export function onboard(store,save,done){
     if(outline)d.outline=JSON.stringify(outline());
    }
    if(step===3)for(const k of keys()){
+    weekdays.forEach((_,j)=>form.querySelector('#slot-'+k+j).hidden=!d[k+j]);
     const out=form.querySelector('#preview-'+k);
-    try{const days=scheduleFor(d,k);out.textContent=days.length?classCount(days.length)+' · '+days[0]+' to '+days.at(-1):'Schedule later';}
+    try{weeklySlots(d,k);const days=scheduleFor(d,k);out.textContent=days.length?classCount(days.length)+' · '+days[0]+' to '+days.at(-1):'Schedule later';}
     catch(e){out.textContent=e.message;}
    }
   };
