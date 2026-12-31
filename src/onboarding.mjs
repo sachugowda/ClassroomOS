@@ -1,3 +1,4 @@
+import {importPanel,mountImport} from './course-import.mjs';
 import {mountEditor} from './syllabus-editor.mjs';
 import {course} from './curriculum.mjs';
 import {escapeText as esc} from './workspace.mjs';
@@ -24,13 +25,10 @@ export function onboard(store,save,done){
  ()=>`<p>Start with the included syllabus or bring your own.</p>
  ${radio('kind','template','Use the DSA template','CSE-2004 · Data Structures and Algorithms')}
  <details id="template-preview" hidden><summary>Preview and edit DSA syllabus</summary><div class="outline-editor"></div></details>
- ${radio('kind','custom','Create my own course','Enter topics or import a formatted text file.')}
+ ${radio('kind','custom','Create my own course','Use a PDF, Word document or public syllabus link.')}
  <div id="own" ${d.kind==='custom'?'':'hidden'}>
- ${input('title','Course title')}${input('code','Course code')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
- ${input('source','Syllabus URL · optional reference only','url','https://…')}
- ${file('outline','Import syllabus text · optional','.txt')}
- ${area('syllabus','One topic per line · Module | Topic | minutes','Unit 1 | Introduction | 45')}
- ${check('verified','I have reviewed the syllabus and timings.')}</div>`,
+ ${input('title','Course title')}${input('code','Course code','text','Example: DSA-2027')}${select('domain','Course type',[['general','General'],['programming','Programming']])}
+ ${importPanel(d)}</div>`,
  ()=>`<p>Each section gets its own dates and lesson history.</p>
  ${input('term','Semester','text','Even 2026–27','maxlength="60"')}
  <div class="pair">${input('count','Number of sections','number','','min="1" max="26"')}${input('size','Students per section · optional','number','90','min="1" max="9999"')}</div>
@@ -57,15 +55,36 @@ export function onboard(store,save,done){
  ${radio('assistant','ChatGPT','ChatGPT','Requires a compatible ChatGPT account.')}
  ${radio('assistant','skip','Skip for now','Prepare lessons manually.')}`:'<p>Manual planning is available for your course. Connected assistants currently support the DSA template.</p>'}`
  ];
+ // Serialize revision-based writes and skip superseded drafts still in the queue.
+ let pending=Promise.resolve(),latest=0;
+ function queueSave(snapshot,finish=false){
+  const id=++latest;
+  const status=screen.querySelector('#draft-status');
+  delete status.dataset.edited;
+  status.textContent=finish?'Saving setup…':'Saving progress…';
+  pending=pending.then(async()=>{
+   if(id!==latest)return;
+   try{
+    await save(snapshot);
+    if(id===latest)status.textContent=finish||status.dataset.edited?'':'Progress saved';
+    return true;
+   }catch(error){
+    if(id===latest)status.textContent='Save not confirmed. '+error.message+' Keep this tab open and retry.';
+    return false;
+   }
+  });
+  return pending;
+ }
  function draw(){
   screen.innerHTML=`<form id="welcome" novalidate><div class="steps" aria-hidden="true">${titles.map((_,i)=>'<i class="'+(i<step?'current':'')+'"></i>').join('')}</div>
   <small>STEP ${step} OF 5</small><h1 tabindex="-1">${step===5&&d.kind==='custom'?'Review your setup':titles[step-1]}</h1>
-  ${pages[step-1]()}<div role="status" id="feedback"></div>
+  ${pages[step-1]()}<div role="status" class="small" id="draft-status"></div><div role="status" id="feedback"></div>
   <div class="foot">${step>1?'<button type="button" class="secondary" value="back">Back</button>':''}<button type="button" class="link" value="later">Save for later</button><button class="primary" type="submit">${step===5?'Finish setup':'Continue'}</button></div></form>`;
   const form=screen.querySelector('form'),feedback=form.querySelector('#feedback');
   form.querySelector('h1').focus();
   let outline;
   if(step===1){
+   mountImport(form);
    const preview=form.querySelector('#template-preview');
    preview.ontoggle=()=>{
     if(preview.open&&!outline)outline=mountEditor(preview.querySelector('.outline-editor'),d.outline?JSON.parse(d.outline):{modules:course.modules,frozen:false});
@@ -88,35 +107,48 @@ export function onboard(store,save,done){
    }
   };
   read();
-  form.oninput=e=>{if(e.target.name==='syllabus')form.elements.verified.checked=false;read();feedback.textContent='';};
+  form.oninput=e=>{
+   const status=form.querySelector('#draft-status');
+   status.dataset.edited='yes';
+   if(status.textContent==='Progress saved')status.textContent='';
+   if(e.target.name==='syllabus')form.elements.verified.checked=false;read();feedback.textContent='';};
   form.onchange=async e=>{
    read();
    const f=e.target.files?.[0];
-   if(!f)return;
+   if(!f||e.target.id!=='breaks')return;
    try{
     if(f.size>50000)throw Error('Use a text file under 50 KB.');
     const text=await f.text();
     if(!form.isConnected)return;
-    if(e.target.id==='breaks')form.elements.holidays.value=importDates(text).join('\n');
-    else {form.elements.syllabus.value=text;form.elements.verified.checked=false;}
+    form.elements.holidays.value=importDates(text).join('\n');
     read();feedback.textContent='Imported. Review before continuing.';
    }catch(err){feedback.textContent=err.message;}
   };
   async function advance(action){
+   if(form.inert||!form.isConnected)return;
    read();
    try{
     if(action==='next'){
      const next=buildSetup(store,d,step);
-     if(step===5){if(next.outline?.frozen&&!confirm('Freeze required topics for every section? You can still add optional topics.'))return;await save(next);document.body.classList.remove('onboarding');done(next);return;}
+     if(step===5){if(next.outline?.frozen&&!confirm('Freeze required topics for every section? You can still add optional topics.'))return;form.inert=true;
+      if(!await queueSave(next,true)){form.inert=false;return;}
+      document.body.classList.remove('onboarding');done(next);return;}
     }
     const target=step+(action==='back'?-1:action==='next'?1:0);
-    await save({...store,onboarding:{...d,step:target}});
-    if(action==='later'){feedback.textContent='Saved. You can sign out and resume here later.';return;}
+    const snapshot={...store,onboarding:{...d,step:target}};
+    if(action==='later'){
+     form.inert=true;
+     feedback.textContent='';
+     if(await queueSave(snapshot))feedback.textContent='Saved. You can sign out and resume here later.';
+     form.inert=false;
+     return;
+    }
     step=target;draw();window.scrollTo(0,0);
+    queueSave(snapshot);
    }catch(err){feedback.textContent=err.message;}
   }
   form.onsubmit=e=>{e.preventDefault();advance('next');};
-  for(const b of form.querySelectorAll('button[type=button]'))b.onclick=()=>advance(b.value);
+  for(const b of form.querySelectorAll('.foot button[type=button]'))b.onclick=()=>advance(b.value);
  }
  draw();
 }

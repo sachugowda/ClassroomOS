@@ -1,3 +1,4 @@
+import {serveSyllabus} from './syllabus-url.mjs';
 import {assistant} from './assistant.mjs';
 import {facultyAI} from './faculty-ai.mjs';
 import {accounts} from './accounts.mjs';
@@ -44,6 +45,11 @@ export function pilot(db=accounts(),origin,ai=facultyAI(db)){
    }
    if(path==='/api/assistant'||path==='/api/assistant/authorize'){
     await bridge.faculty(req,res,path,id,site);return true;
+   }
+   if(path==='/api/faculty/syllabus'){
+    if(req.method!=='POST'){json(res,405,{error:'Method unavailable.'});return true;}
+    const input=await body(req,4096);
+    await serveSyllabus(res,input.url);return true;
    }
    req.aiEnabled=ai.enabled;
    if(path==='/api/faculty/draft'){

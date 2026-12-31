@@ -31,6 +31,17 @@ const server=createServer(async(req,res)=>{
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
     const pages={'/':'index.html','/live':'live.html',...(pilot?{'/authorize':'authorize.html','/login':'login.html','/recap':'recap.html','/roster':'roster.html'}:{})};
     if(!Object.hasOwn(pages,pathname)&&!pathname.startsWith('/src/')){res.writeHead(404);res.end('Not found');return;}
+    const readers=new Map([
+      ['/src/pdf-reader.mjs',['pdfjs-dist','build/pdf.min.mjs']],
+      ['/src/pdf-worker.mjs',['pdfjs-dist','build/pdf.worker.min.mjs']],
+      ['/src/zip-reader.mjs',['fflate','esm/browser.js']]
+    ]);
+    if(readers.has(pathname)){
+      const [pkg,file]=readers.get(pathname);
+      const [source,license]=await Promise.all([file,'LICENSE'].map(f=>readFile(resolve(root,'node_modules',pkg,f),'utf8')));
+      res.writeHead(200,{'Content-Type':types['.mjs'],'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
+      res.end('/*!\n'+license.replaceAll('*/','* /')+'\n*/\n'+source);return;
+    }
     if(pathname==='/src/pptxgen.bundle.mjs'){
       // Serve just the browser bundle and the bundled libraries' MIT notices.
       const [bundle,pptx,zip]=await Promise.all(['pptxgenjs/dist/pptxgen.bundle.js',
