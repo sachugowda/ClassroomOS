@@ -1,3 +1,4 @@
+import {durationFor,timeFor} from '../src/clock.mjs';
 import {courseFor,allTopics} from '../src/course-profile.mjs';
 import {DSA_ID,profileFor,validateProfile} from '../src/course-profile.mjs';
 import {activeKeys} from '../src/sections.mjs';
@@ -37,23 +38,23 @@ export async function planCall(db,actor,link,name,args,active,formats){
  const chosen=a=>Array.isArray(a)&&a.length>=1&&a.length<=2&&new Set(a).size===a.length&&a.every(id=>ids.includes(id));
  const dates=remainingDates(s,today);
  const language=['Python','Java','JavaScript','C','C++'].includes(s.language)?s.language:'Python';
- const titlePlan=day=>({date:day,state:s.plans[day]?.state??'unplanned',topicIds:s.plans[day]?.topicIds.filter(id=>ids.includes(id))??[]});
+ const titlePlan=day=>({date:day,...(day&&timeFor(s,day)?{time:timeFor(s,day),duration:durationFor(s,day)}:{}),state:s.plans[day]?.state??'unplanned',topicIds:s.plans[day]?.topicIds.filter(id=>ids.includes(id))??[]});
  if(name==='get_next_class'&&!Object.keys(args).length){
   return ok(JSON.stringify({course:course.code,section,asOf:today,draftDate:date,nextClass:titlePlan(dates[0]),
    upcoming:dates.slice(0,12).map(titlePlan),recentCompleted:s.dates.filter(day=>s.plans[day]?.state==='completed'&&!s.cancelled.includes(day)).slice(-4).map(titlePlan),
    syllabus:topics.map(({id,title,module,optional})=>({id,title,module,optional:Boolean(optional),coverage:s.coverage[id]??'pending'})),
-   duration:s.duration,language,resources:formats.get(format),pedagogy:profile.pedagogy,guidance:profile.autonomy,
+   duration:durationFor(s,date),language,resources:formats.get(format),pedagogy:profile.pedagogy,guidance:profile.autonomy,
    facultyPreferences:preferences?profile.notes:undefined}));
  }
  if(name==='get_lesson_brief'&&Object.keys(args).length===1&&chosen(args.topicIds)){
-  return ok(exportBrief(args.topicIds,topics,{...profile,notes:preferences?profile.notes:''},course,language,s.duration,formats.get(format)));
+  return ok(exportBrief(args.topicIds,topics,{...profile,notes:preferences?profile.notes:''},course,language,durationFor(s,date),formats.get(format)));
  }
  if(name!=='save_lesson_draft'||args.date!==date||Object.keys(args).some(k=>!['date','items','schemaVersion'].includes(k))||!Array.isArray(args.items))return fail('Use a supported tool with the shared target date and exact schema.');
  const topicIds=args.items.map(item=>item?.topicId);
  if(!chosen(topicIds))return fail('Select one or two distinct syllabus topics.');
  try{
   const lessonPackage=importPackage(JSON.stringify(args),topicIds,topics);
-  const plan={...suggest(s,date,topics),...prepareLesson(topicIds,language,topics,profile),topicIds,language,resourceFormat:format,lessonPackage,phases:lessonAgenda(topicIds,topics,s.duration)};
+  const plan={...suggest(s,date,topics),...prepareLesson(topicIds,language,topics,profile),topicIds,language,resourceFormat:format,lessonPackage,phases:lessonAgenda(topicIds,topics,durationFor(s,date))};
   const document={...d,[section]:saveDraft(s,plan,topics),lastSection:section};
   if(Buffer.byteLength(JSON.stringify({revision,document}))>4000000)return fail('Workspace too large. Shorten the lesson.');
   if(!active()||link.saving||link.saved)return fail('Draft save is unavailable.');

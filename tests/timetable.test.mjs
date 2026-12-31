@@ -42,3 +42,39 @@ test('custom setup resumes and allows deferring the timetable',()=>{
  validateWorkspace({revision:1,document:d});
  assert.throws(()=>buildSetup(empty(),{...setup,B2:false}),/Section B/);
 });
+
+import {durationFor,timeFor} from '../src/clock.mjs';
+import {capacity,suggest,saveDraft,setDates} from '../src/planner.mjs';
+const weekly={...setup,ATime:'',A1Start:'09:00',A1End:'09:45',A3Start:'10:00',A3End:'11:00',C1Start:'11:00',C1End:'12:30'};
+test('weekly times repeat per section, skipping holidays and budgeting actual minutes',()=>{
+ const d=buildSetup(empty(),weekly);
+ assert.equal(timeFor(d.A,'2027-01-04'),'09:00–09:45');
+ assert.equal(timeFor(d.C,'2027-01-04'),'11:00–12:30');
+ assert.equal(timeFor(d.A,'2027-01-13'),'10:00–11:00');
+ assert.equal(capacity(d.A,weekly.start).minutes,165);
+ const plan=suggest(d.A,weekly.start);
+ assert.equal(plan.phases.reduce((sum,p)=>sum+p.minutes,0),45);
+ d.A=saveDraft(d.A,plan);
+ assert.throws(()=>changeDate(d.A,'2027-01-14',weekly.start,'09:00','10:00'),/existing duration/);
+ d.A=changeDate(d.A,'2027-01-14',weekly.start);
+ assert.equal(durationFor(d.A,'2027-01-14'),45);
+ validateWorkspace({document:d,revision:1});
+});
+test('one-off times do not change weekly times, and cancellation is reversible',()=>{
+ const d=buildSetup(empty(),weekly);
+ d.A=changeDate(d.A,'2027-01-20','','14:00','15:15');
+ assert.equal(durationFor(d.A,'2027-01-20'),75);
+ assert.equal(durationFor(d.A,'2027-01-06'),60);
+ d.A=toggleCancellation(d.A,'2027-01-20');
+ assert.equal(capacity(d.A,weekly.start).minutes,165);
+ d.A=toggleCancellation(d.A,'2027-01-20');
+ assert.equal(capacity(d.A,weekly.start).minutes,240);
+ validateWorkspace({document:d,revision:2});
+ assert.deepEqual(setDates(d.A,d.A.dates.slice(0,-1)).exceptions,{});
+});
+test('partial, reversed and invalid ranges are rejected in setup and on save',()=>{
+ for(const end of ['','08:00','09:20','11:30','11:70'])assert.throws(()=>buildSetup(empty(),{...weekly,A1End:end}));
+ const d=buildSetup(empty(),weekly);
+ d.A.timetable.slots[1].start='11:00';
+ assert.throws(()=>validateWorkspace({document:d,revision:1}));
+});

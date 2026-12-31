@@ -1,8 +1,9 @@
+import {timeRange,timeFor,durationFor,protectLengths} from './clock.mjs';
 import {importPanel,mountImport} from './course-import.mjs';
 import {mountEditor} from './syllabus-editor.mjs';
 import {baseCourse,withOutline} from './course-profile.mjs';
 import {onboard} from './onboarding.mjs';
-import {changeDate} from './timetable.mjs';
+import {changeDate,weekdays} from './timetable.mjs';
 import {activeKeys,configure,pilotSection} from './sections.mjs';
 import {sectionSetup,planningPanel,planningAction} from './faculty-start.mjs';
 import {assistantPanel,exchange} from './assistant-link.mjs';
@@ -89,12 +90,18 @@ function overview(){
 function calendar(){
  const s=data();
  const t=s.timetable;
+ const selected=t?.days?.length?t.days:[1,3,5];
+ const rows=[1,2,3,4,5,6,0].map(i=>`<div class="slot-row" id="weekly-${i}" ${selected.includes(i)?'':'hidden'}><b>${weekdays[i]}</b>
+ <label>Start<input type="time" id="start-${i}" value="${esc(t?.slots?.[i]?.start)}"></label>
+ <label>End<input type="time" id="end-${i}" value="${esc(t?.slots?.[i]?.end)}"></label></div>`).join('');
  return `<section class="card"><h2>Adjust Section ${section}</h2><p class="small">Changes only affect this section. Moving a class keeps its lesson. Cancel a date below to keep the option to restore it.</p>
  <div class="grid two"><label>Class to change<select class="full" id="change-from"><option value="">Add an extra class</option>${s.dates.filter(d=>!s.cancelled.includes(d)&&s.plans[d]?.state!=='completed').map(d=>'<option>'+esc(d)+'</option>').join('')}</select></label>
  <label>New date<input type="date" id="change-to"></label></div>
+ <div class="grid two"><label>Start time<input type="time" id="change-start"></label><label>End time<input type="time" id="change-end"></label></div>
+ <p class="small">These times apply once. Leave both blank to keep a moved class’s time or use the usual schedule for an extra class.</p>
  <button class="primary" data-action="adjust-date">Save date for Section ${section}</button></section>`+
- '<section class="card"><h2>Build teaching calendar</h2><p class="muted-text">Generate a reviewable date list from your timetable. Exclusions apply to new dates only; remove or cancel existing dates separately.</p><div class="grid two"><div><label for="term-start">First teaching date</label><input type="date" id="term-start" value="'+esc(t?.start||today())+'"></div><div><label for="term-end">Last teaching date</label><input type="date" id="term-end" value="'+esc(t?.end)+'"></div></div><div class="weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<label class="check"><input type="checkbox" name="weekday" value="'+i+'" '+((t?.days?.length?t.days:[1,3,5]).includes(i)?'checked':'')+'>'+n+'</label>').join('')+'</div><label for="excluded">Holidays and other excluded dates (one per line)</label><textarea id="excluded" placeholder="YYYY-MM-DD">'+esc(t?.excluded?.join('\n'))+'</textarea><label>Usual start time<input type="time" id="usual-time" value="'+esc(t?.time)+'"></label><div class="actions"><button class="primary" data-action="generate-dates">Generate dates for review</button></div><label for="date-file">Or import a single-column CSV or text date list</label><input type="file" id="date-file" accept=".csv,.txt,text/csv,text/plain"><p class="small">Use YYYY-MM-DD, optional date header. No files are uploaded.</p></section><section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Class duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+(profile().domain==='general'?['Not applicable']:['Python','C','C++','Java','JavaScript']).map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><label for="section-materials">Reusable teaching resources (titles or authorized URLs, one per line)</label><textarea id="section-materials">'+esc(s.materials.join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
- '<section class="card"><h2>Calendar</h2>'+ (s.dates.length?s.dates.map(d=>'<div class="row calendar-row"><div><strong>'+esc(d)+'</strong><div class="small">'+(s.cancelled.includes(d)?'Cancelled':s.plans[d]?.state==='completed'?'Coverage recorded':s.plans[d]?.state==='approved'?'Approved session':s.plans[d]?.state==='draft'?'Draft saved':'Available')+'</div></div><button class="secondary" data-action="cancel" data-date="'+esc(d)+'" '+(s.plans[d]?.state==='completed'?'disabled':'')+'>'+ (s.cancelled.includes(d)?'Restore':'Cancel class')+'</button>'+(s.plans[d]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(d)+'">Discard saved draft</button>':'')+'</div>').join(''):'<p class="muted-text">No dates added.</p>')+'</section>';
+ '<section class="card"><h2>Build teaching calendar</h2><p class="muted-text">Generate a reviewable date list from your timetable. Exclusions apply to new dates only; remove or cancel existing dates separately.</p><div class="grid two"><div><label for="term-start">First teaching date</label><input type="date" id="term-start" value="'+esc(t?.start||today())+'"></div><div><label for="term-end">Last teaching date</label><input type="date" id="term-end" value="'+esc(t?.end)+'"></div></div><div class="weekdays">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((n,i)=>'<label class="check"><input type="checkbox" name="weekday" value="'+i+'" '+(selected.includes(i)?'checked':'')+'>'+n+'</label>').join('')+'</div>'+rows+'<label for="excluded">Holidays and other excluded dates (one per line)</label><textarea id="excluded" placeholder="YYYY-MM-DD">'+esc(t?.excluded?.join('\n'))+'</textarea><label>Fallback start time (optional)<input type="time" id="usual-time" value="'+esc(t?.time)+'"></label><div class="actions"><button class="primary" data-action="generate-dates">Generate dates for review</button></div><label for="date-file">Or import a single-column CSV or text date list</label><input type="file" id="date-file" accept=".csv,.txt,text/csv,text/plain"><p class="small">Use YYYY-MM-DD, optional date header. No files are uploaded.</p></section><section class="card"><h2>Teaching dates</h2><p class="muted-text">Enter the available dates for this section, one per line. Cancelled dates remain visible and are excluded from upcoming capacity.</p><form id="calendar-form"><label for="dates">Class dates (YYYY-MM-DD)</label><textarea id="dates" placeholder="2027-01-15">'+esc(s.dates.join('\n'))+'</textarea><div class="grid two"><div><label for="duration">Default duration (minutes)</label><input id="duration" type="number" min="30" max="120" required value="'+s.duration+'"></div><div><label for="language">Faculty teaching language</label><select class="full" id="language">'+(profile().domain==='general'?['Not applicable']:['Python','C','C++','Java','JavaScript']).map(l=>'<option'+(s.language===l?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div><label for="section-materials">Reusable teaching resources (titles or authorized URLs, one per line)</label><textarea id="section-materials">'+esc(s.materials.join('\n'))+'</textarea><div class="actions"><button class="primary" type="submit">Save calendar</button><button class="secondary" type="button" data-action="sample">Fill example dates</button></div></form></section>'+
+ '<section class="card"><h2>Calendar</h2>'+ (s.dates.length?s.dates.map(d=>'<div class="row calendar-row"><div><strong>'+esc(d)+' '+esc(timeFor(s,d))+'</strong><div class="small">'+(s.cancelled.includes(d)?'Cancelled':s.plans[d]?.state==='completed'?'Coverage recorded':s.plans[d]?.state==='approved'?'Approved session':s.plans[d]?.state==='draft'?'Draft saved':'Available')+'</div></div><button class="secondary" data-action="cancel" data-date="'+esc(d)+'" '+(s.plans[d]?.state==='completed'?'disabled':'')+'>'+ (s.cancelled.includes(d)?'Restore':'Cancel class')+'</button>'+(s.plans[d]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(d)+'">Discard saved draft</button>':'')+'</div>').join(''):'<p class="muted-text">No dates added.</p>')+'</section>';
 }
 function packageStudio(plan,disabled){
  const pkg=plan.lessonPackage;
@@ -142,13 +149,13 @@ function session(){
    }
  }
  const disabled=draft.state==='completed'?' disabled':'';
- return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option'+(d===date?' selected':'')+'>'+esc(d)+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge" id="lesson-save-state">'+(s.plans[date]===undefined?'No saved lesson':JSON.stringify(s.plans[date])!==JSON.stringify(draft)?'Unsaved changes':'Saved · '+esc(draft.state))+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button>'+(remote&&(!pilotSection(section)||activeCourse!==DSA_ID)?'':'<button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>'):'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
+ return '<section class="card"><label for="session-date">Session date</label><select class="full" id="session-date">'+dates.map(d=>'<option value="'+esc(d)+'"'+(d===date?' selected':'')+'>'+esc(d)+(timeFor(s,d)?' · '+esc(timeFor(s,d)):'')+'</option>').join('')+'</select><div class="actions"><button class="secondary" data-action="suggest"'+disabled+'>Suggest from pending syllabus</button><span class="badge" id="lesson-save-state">'+(s.plans[date]===undefined?'No saved lesson':JSON.stringify(s.plans[date])!==JSON.stringify(draft)?'Unsaved changes':'Saved · '+esc(draft.state))+'</span>'+(contractFor(date)?.lessonItems?.length?'<button class="primary" id="present-launch" data-action="present">Present approved lesson</button><button class="secondary" data-action="download-slides">Download slides (HTML)</button><button class="secondary" data-action="download-pptx">Download PowerPoint</button>'+(remote&&(!pilotSection(section)||activeCourse!==DSA_ID)?'':'<button class="secondary" data-action="launch-live">Open live classroom demo</button><a class="small" href="/live?role=faculty">Return to existing live room</a>'):'')+(s.plans[date]?.state==='draft'?'<button class="secondary" data-action="discard-draft" data-date="'+esc(date)+'">Discard saved draft</button>':'')+'</div><p class="small">Review student-facing slides and timing before approval. Downloads use the last approved version.</p><p class="small"><strong>Teaching approach:</strong> '+esc(pedagogies.find(x=>x[0]===profile().pedagogy)?.[1]??profile().pedagogy)+' · '+esc(autonomyOptions.find(x=>x[0]===profile().autonomy)?.[1]??'')+(profile().notes?' · '+esc(profile().notes):'')+'</p></section>'+
  reusePanel()+'<form id="session-form"><details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Learning objectives and topics <span class="small">· '+draft.topicIds.length+' selected</span></summary>'+course().modules.map(m=>'<h3>'+esc(m.name)+'</h3>'+m.topics.map(([id,name,minutes,optional])=>'<div class="row"><label class="check"><input type="checkbox" name="topic" value="'+id+'" '+(draft.topicIds.includes(id)?'checked':'')+disabled+'>'+esc(name)+(optional?' · Optional':'')+'</label><span class="tag">'+esc(s.coverage[id]??'pending')+' · '+minutes+'m</span></div>').join('')).join('')+'</details>'+
  packageStudio(draft,disabled)+
  (activeCourse===DSA_ID?'<section class="card"><h2>Interactive practice tools</h2><p class="small">Choose tools for selected topics, then approve the session. They are optional formative practice, not assessment.</p>'+ACTIVITY_CATALOG.map(a=>'<label class="check row"><input type="checkbox" name="activity-tool" value="'+a.id+'" '+((draft.activityIds??[]).includes(a.id)?'checked':'')+disabled+'><span><strong>'+esc(a.title)+'</strong><span class="small tool-description">'+esc(a.objective)+' · Topic: '+esc(topicName(a.topicId))+(a.id==='adt-stack'?' or Stacks':'')+'</span></span></label>').join('')+'</section>':'')+
   '<details class="card studio-scope"'+(draft.lessonPackage?'':' open')+'><summary>Session-wide learning summary'+(draft.lessonPackage?' <span class="small">· fallback fields</span>':'')+'</summary><p class="small">'+(draft.lessonPackage?'Topic package takes precedence in Student preview; these summary fields are retained as a fallback. ':'')+'Generate a starting point from your selected topics. This replaces the activity fields, not your topic choices, timing or policy.</p><div class="actions"><button type="button" class="secondary" data-action="prepare"'+disabled+'>Prepare from selected topics</button></div><label for="objectives">Learning objectives</label><textarea id="objectives"'+disabled+'>'+esc(draft.objectives??'')+'</textarea><label for="activity">Student activity</label><textarea id="activity"'+disabled+'>'+esc(draft.activity)+'</textarea><label for="problem">Applied problem / use case</label><textarea id="problem"'+disabled+'>'+esc(draft.problem??'')+'</textarea><label for="coding">'+(profile().domain==='programming'?'Coding assignment':'Applied assignment')+'</label><textarea id="coding"'+disabled+'>'+esc(draft.coding??'')+'</textarea><label for="assessment">Independent assessment</label><textarea id="assessment"'+disabled+'>'+esc(draft.assessment)+'</textarea></details>'+
  '<section class="card"><h2>Teaching resources</h2><p class="small">Reference titles or authorized URLs only; material contents are not uploaded or sent to AI.</p><label for="materials">Material references, one per line</label><textarea id="materials"'+disabled+'>'+esc(draft.materials.join('\n'))+'</textarea></section>'+
- '<section class="card"><h2>Session timing</h2><div class="phases">'+draft.phases.map((p,i)=>'<label class="phase">'+esc(p.name)+'<input type="number" min="0" max="120" required name="phase" value="'+p.minutes+'"'+disabled+'></label>').join('')+'</div><p class="small"><span id="time-summary" role="status">'+draft.phases.reduce((n,p)=>n+p.minutes,0)+' of '+s.duration+' minutes planned</span></p></section>'+
+ '<section class="card"><h2>Session timing</h2><div class="phases">'+draft.phases.map((p,i)=>'<label class="phase">'+esc(p.name)+'<input type="number" min="0" max="120" required name="phase" value="'+p.minutes+'"'+disabled+'></label>').join('')+'</div><p class="small"><span id="time-summary" role="status">'+draft.phases.reduce((n,p)=>n+p.minutes,0)+' of '+durationFor(s,date)+' minutes planned</span></p></section>'+
  '<section class="card"><h2>Tutoring policy</h2><p class="small">Stored policy only — enforcement will be wired to the learning engine later.</p>'+[['hints','Allow hints'],['solutions','Allow complete solutions'],['externalResearch','Allow external research']].map(([k,n])=>'<label class="check row"><input type="checkbox" name="'+k+'" '+(draft.rules[k]?'checked':'')+disabled+'>'+n+'</label>').join('')+'<div class="actions">'+(draft.state==='draft'?'<button class="secondary" type="submit" name="intent" value="draft">Save draft</button>':'')+'<button class="primary" type="submit" name="intent" value="approve"'+disabled+'>Approve session</button></div></section></form>'+
  (s.plans[date]?.state==='approved'?'<section class="card"><h2>Record actual coverage</h2><p class="small">Use after class. This updates the syllabus backlog, not student mastery.</p><form id="coverage-form">'+s.plans[date].topicIds.map(id=>'<label>'+esc(topicName(id))+'<select class="full" name="'+id+'"><option value="pending">Not covered</option><option value="partial">Partially covered</option><option value="complete">Covered</option></select></label>').join('')+'<div class="actions"><button class="primary">Complete session</button></div></form></section>':'');
 }
@@ -221,13 +228,14 @@ const logo=document.querySelector('.mark');if(logo)logo.innerHTML=icon('layers')
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)move(b.dataset.view)});
 $('section').addEventListener('change',e=>{section=e.target.value;date='';draft=null;answer=null;resetPractice();msg('');render()});
 $('screen').addEventListener('input',e=>{
- if(view==='schedule'&&!['change-from','change-to'].includes(e.target.id)&&$('calendar-form'))$('calendar-form').dataset.dirty='yes';
+ if(view==='schedule'&&e.target.name==='weekday')$('weekly-'+e.target.value).hidden=!e.target.checked;
+ if(view==='schedule'&&!['change-from','change-to','change-start','change-end'].includes(e.target.id)&&$('calendar-form'))$('calendar-form').dataset.dirty='yes';
  if(e.target.form?.id==='session-form'&&$('lesson-save-state')&&e.target.id!=='ai-response')
   $('lesson-save-state').textContent='Unsaved changes';
  if(e.target.name==='phase'){
   const total=[...document.querySelectorAll('input[name=phase]')].reduce((n,el)=>n+Number(el.value),0);
-  const diff=data().duration-total;
-  $('time-summary').textContent=total+' of '+data().duration+' minutes planned'+(diff?' · '+Math.abs(diff)+(diff>0?' minutes left':' minutes over'):'');
+  const diff=durationFor(data(),date)-total;
+  $('time-summary').textContent=total+' of '+durationFor(data(),date)+' minutes planned'+(diff?' · '+Math.abs(diff)+(diff>0?' minutes left':' minutes over'):'');
  }
  updateLabDraft(e.target);
 });
@@ -350,7 +358,7 @@ $('screen').addEventListener('click',async e=>{
  }
  if(action.startsWith('assistant-')&&remote&&activeCourse===DSA_ID){
    const read=()=>readSessionPlan(new FormData($('session-form')));
-   const settings=plan=>({ids:plan.topicIds,section,date,duration:data().duration,language:plan.language,
+   const settings=plan=>({ids:plan.topicIds,section,date,duration:durationFor(data(),date),language:plan.language,
     format:plan.resourceFormat,pedagogy:profile().pedagogy,autonomy:profile().autonomy});
    const initial=settings(read());
    const canSave=data().plans[date]?.state!=='approved';
@@ -363,7 +371,7 @@ $('screen').addEventListener('click',async e=>{
    if(!pkg||!b.isConnected)return;
    const plan=read();
    if(JSON.stringify(initial)!==JSON.stringify(settings(plan)))throw Error('The lesson changed. Check again with the original settings.');
-   draft={...plan,lessonPackage:pkg,phases:lessonAgenda(plan.topicIds,topics(),data().duration)};
+   draft={...plan,lessonPackage:pkg,phases:lessonAgenda(plan.topicIds,topics(),durationFor(data(),date))};
    if(canSave){
     try{await save(saveDraft(data(),draft,topics()));}
     catch(error){render();msg('Proposal loaded but not saved. Keep this tab open. '+error.message,true);return;}
@@ -377,7 +385,7 @@ $('screen').addEventListener('click',async e=>{
    if(!draft||draft.state==='completed')throw new Error('This session is not editable.');
    const plan=readSessionPlan(new FormData($('session-form')));
    if(action==='export-brief'){
-     $('ai-brief').value=exportBrief(plan.topicIds,topics(),profile(),course(),plan.language,data().duration,formats[plan.resourceFormat]);
+     $('ai-brief').value=exportBrief(plan.topicIds,topics(),profile(),course(),plan.language,durationFor(data(),date),formats[plan.resourceFormat]);
      msg('Brief prepared locally. Review it, then copy it to your chosen AI assistant.');return;
    }
    if(action==='remove-package'){
@@ -385,10 +393,10 @@ $('screen').addEventListener('click',async e=>{
      delete plan.lessonPackage;draft=plan;render();msg('Package removed from this working draft. Save or approve to persist.');return;
    }
    if(action!=='ai-draft'&&plan.lessonPackage&&!globalThis.confirm('Replace this lesson package and its proposed timing? Unsaved package edits will be replaced.'))return;
-   const pkg=action==='ai-draft'?await generateDraft(plan,topics(),profile(),data().duration):
+   const pkg=action==='ai-draft'?await generateDraft(plan,topics(),profile(),durationFor(data(),date)):
     action==='build-package'?buildPackage(plan.topicIds,topics(),profile(),plan.resourceFormat):importPackage($('ai-response').value,plan.topicIds,topics());
    if(!pkg)return;
-   const phases=lessonAgenda(plan.topicIds,topics(),data().duration);
+   const phases=lessonAgenda(plan.topicIds,topics(),durationFor(data(),date));
    draft={...plan,lessonPackage:pkg,phases};
    render();msg('Lesson package prepared. Review artifacts and proposed timing, then save or approve.');return;
  }
@@ -414,7 +422,7 @@ $('screen').addEventListener('click',async e=>{
  if(['adjust-date','cancel'].includes(action)&&$('calendar-form')?.dataset.dirty)throw Error('Save your calendar edits before changing an individual date.');
  if(action==='adjust-date'){
    const target=$('change-to').value,from=$('change-from').value;
-   await save(changeDate(data(),target,from));date=target;draft=null;answer=null;resetPractice();render();
+   await save(changeDate(data(),target,from,$('change-start').value,$('change-end').value));date=target;draft=null;answer=null;resetPractice();render();
    msg('Section '+section+' · '+(from?'Moved '+from+' to ':'Added ')+target+'.');
  }
  if(action==='cancel'){await save(toggleCancellation(data(),b.dataset.date));draft=null;answer=null;resetPractice();render();msg('Calendar updated. Remaining capacity has been recalculated.')}
@@ -445,9 +453,14 @@ $('screen').addEventListener('submit',async e=>{
    if(!Number.isInteger(duration)||duration<30||duration>120)throw new Error('Class duration must be 30–120 minutes.');
    if(duration!==data().duration&&Object.values(data().plans).some(p=>p.state==='approved'||p.state==='draft'))throw new Error('Retain the existing duration while draft or approved sessions exist.');
    const timetable={start:$('term-start').value,end:$('term-end').value,time:$('usual-time').value,days:[...document.querySelectorAll('[name=weekday]:checked')].map(x=>Number(x.value)),excluded:$('excluded').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   timetable.slots={};
+   for(const i of timetable.days){
+    const slot=timeRange($('start-'+i).value,$('end-'+i).value,weekdays[i]);
+    if(slot)timetable.slots[i]=slot;
+   }
    if(timetable.start&&timetable.end&&timetable.start>timetable.end)throw Error('Check the semester dates.');
    if(timetable.excluded.length)importDates(timetable.excluded.join('\n'));
-   await save({...setDates(data(),$('dates').value.split(/\r?\n/)),timetable,duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});draft=null;render();msg('Calendar saved.');
+   await save(protectLengths({...setDates(data(),$('dates').value.split(/\r?\n/)),timetable,duration,language:$('language').value,materials:$('section-materials').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}));draft=null;render();msg('Calendar saved.');
  }
  if(f.id==='session-form'){
    const plan=readSessionPlan(fd);
